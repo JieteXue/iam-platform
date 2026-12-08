@@ -1,0 +1,8 @@
+# Routes that intentionally have no iamctl command. One path prefix per line.
+# Machine/protocol, anonymous, or health endpoints only.
+/healthz
+/readyz
+/metrics
+/api/v1/public/
+/api/v1/scim/
+/api/v1/github/callback

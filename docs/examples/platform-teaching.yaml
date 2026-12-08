@@ -1,0 +1,32 @@
+# Declarative platform baseline. Apply with:
+#   iamctl plan  -f docs/examples/platform-teaching.yaml
+#   iamctl apply -f docs/examples/platform-teaching.yaml
+platforms:
+  - code: example-teaching
+    name: 示例教学平台
+    owners: [alice]
+    permissions:
+      - code: course.read
+        name: 查看课程
+        resource_type: course
+        action: read
+      - code: course.write
+        name: 编辑课程
+        resource_type: course
+        action: write
+    roles:
+      - code: teacher
+        name: 教师
+        permissions: [course.read, course.write]
+      - code: student
+        name: 学生
+        permissions: [course.read]
+    resources:
+      - resource_type: project
+        code: proj-001
+        name: 项目一
+    groups:
+      - code: teachers
+        name: 教师组
+        members: [alice, bob]
+        roles: [teacher]

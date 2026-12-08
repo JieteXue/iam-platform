@@ -1,0 +1,44 @@
+groups:
+  - name: iam-platform
+    rules:
+      - alert: IAMDown
+        expr: up{job="iam"} == 0
+        for: 1m
+        labels: { severity: critical }
+        annotations:
+          summary: "IAM API is down"
+      - alert: IAMHigh5xxRate
+        expr: sum(rate(iam_http_requests_total{status=~"5.."}[5m])) > 0.05
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "IAM 5xx rate is elevated"
+      - alert: IAMOutboxFailed
+        expr: iam_outbox_events{status="failed"} > 0
+        for: 1m
+        labels: { severity: warning }
+        annotations:
+          summary: "Outbox has failed events"
+      - alert: IAMOutboxBacklog
+        expr: iam_outbox_events{status="pending"} > 100
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "Outbox backlog is growing"
+      - alert: IAMShadowMismatch
+        expr: increase(iam_authz_shadow_mismatch_total[10m]) > 0
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "SQL and OpenFGA decisions disagree"
+      - alert: IAMCacheErrors
+        expr: increase(iam_authz_cache_total{result="error"}[5m]) > 0
+        labels: { severity: info }
+        annotations:
+          summary: "IAM authorization cache is returning errors"
+      - alert: IAMOpenFGAUnavailable
+        expr: up{job="openfga"} == 0
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: "OpenFGA is unavailable; authoritative mode will deny"

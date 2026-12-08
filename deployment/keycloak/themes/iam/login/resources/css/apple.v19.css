@@ -1,0 +1,904 @@
+/* Apple-style dark login for the IAM realm: same materials as the portal. */
+:root {
+  color-scheme: dark;
+  /* design tokens — keep in sync with the portal */
+  --iam-card-w: 384px;
+  --iam-radius-card: 26px;
+  --iam-radius-field: 12px;
+  --iam-control-h: 48px;
+  --iam-gap-label: 8px;
+  --iam-gap-field: 14px;
+  --iam-font-label: 13px;
+  --iam-title: 28px;
+  --iam-text: #f5f5f7;
+  --iam-muted: #86868b;
+}
+
+.login-pf body,
+body {
+  background-color: #050506 !important;
+  background-image:
+    radial-gradient(ellipse 80% 70% at 50% 44%, transparent 45%, rgba(0, 0, 0, 0.58) 100%),
+    linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, 0.05) 42%, rgba(255, 255, 255, 0.13) 50%, rgba(255, 255, 255, 0.05) 58%, transparent 70%),
+    radial-gradient(60% 40% at 50% -8%, rgba(255, 255, 255, 0.09), transparent 72%) !important;
+  background-position: center center !important;
+  background-size: cover !important;
+  background-attachment: fixed !important;
+  background-repeat: no-repeat !important;
+  color: #f5f5f7;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', 'PingFang SC', Arial, sans-serif;
+  letter-spacing: -0.01em;
+}
+
+.pf-v5-c-login__container {
+  width: min(var(--iam-card-w), calc(100vw - 32px));
+  max-width: var(--iam-card-w);
+  padding-inline: 0 !important;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: 'header' 'main';
+  justify-items: stretch;
+  justify-content: center;
+}
+
+#kc-header {
+  display: none !important;
+}
+
+#kc-header-wrapper {
+  padding: 0;
+  color: #86868b;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+
+#kc-header-wrapper::before {
+  content: '';
+  display: block;
+  width: 46px;
+  height: 46px;
+  margin: 0 auto 16px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='24' y1='3' x2='24' y2='44' gradientUnits='userSpaceOnUse'%3E%3Cstop stop-color='%2363e288'/%3E%3Cstop offset='.5' stop-color='%2330d158'/%3E%3Cstop offset='1' stop-color='%231fa64a'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M24 3.5 38.5 9.2v12.6c0 9.8-6.1 17.5-14.5 21.7C15.6 39.3 9.5 31.6 9.5 21.8V9.2L24 3.5Z' fill='url(%23g)'/%3E%3Cpath d='M18.4 23.6 22.7 27.9 30.4 19.5' stroke='%23fff' stroke-width='2.7' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E") center/contain no-repeat;
+  filter: drop-shadow(0 10px 22px rgba(48, 209, 88, 0.3));
+}
+
+.pf-v5-c-login__main {
+  padding: 32px 32px 26px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: var(--iam-radius-card);
+  background: linear-gradient(180deg, rgba(27, 33, 43, 0.62), rgba(10, 13, 18, 0.84));
+  box-shadow: 0 40px 90px -30px rgba(0, 0, 0, 0.95), 0 0 120px -50px rgba(120, 150, 255, 0.35);
+  backdrop-filter: blur(40px) saturate(180%);
+  -webkit-backdrop-filter: blur(40px) saturate(180%);
+}
+
+.pf-v5-c-login__main-header {
+  padding: 0 0 22px;
+}
+
+.pf-v5-c-title {
+  color: #ffffff;
+  font-size: var(--iam-title);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.pf-v5-c-login__main-body {
+  padding: 0;
+}
+
+.pf-v5-c-form {
+  display: block !important;
+  margin: 0;
+  gap: 0 !important;
+}
+
+/* the label sits in a wrapper div that reuses the same class */
+.pf-v5-c-form__group > .pf-v5-c-form__label {
+  margin: 0 0 var(--iam-gap-label) 0 !important;
+}
+
+.pf-v5-c-form__group.pf-m-action {
+  margin-top: 24px !important;
+}
+
+.pf-v5-c-form__group-control .pf-v5-c-button.pf-m-primary,
+.pf-v5-c-form__actions {
+  margin-top: var(--iam-gap-field);
+}
+
+/* labels */
+.pf-v5-c-form__group {
+  padding: 0;
+  margin: 0;
+}
+
+.pf-v5-c-form__group + .pf-v5-c-form__group {
+  margin-top: var(--iam-gap-field);
+}
+
+.pf-v5-c-form__group-label {
+  padding: 0 0 var(--iam-gap-label) 0 !important;
+  margin: 0 !important;
+}
+
+.pf-v5-c-form__group-control {
+  padding: 0;
+  margin: 0;
+}
+
+.pf-v5-c-form__label {
+  display: block;
+  margin: 0;
+  color: var(--iam-muted);
+  font-size: var(--iam-font-label);
+  font-weight: 400;
+  line-height: 1.3;
+}
+
+.pf-v5-c-form__label-text {
+  display: inline;
+  color: inherit;
+  font-size: inherit;
+}
+
+.pf-v5-c-form__label-required {
+  display: inline;
+  margin-left: 2px;
+}
+
+.pf-v5-c-form__label-required {
+  color: #ff6961;
+}
+
+/* inputs */
+.pf-v5-c-form-control {
+  height: var(--iam-control-h);
+  border: 0 !important;
+  outline: none !important;
+  border-radius: var(--iam-radius-field) !important;
+  background: rgba(255, 255, 255, 0.08) !important;
+  color: #ffffff !important;
+  font-size: 15px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  transition: box-shadow 0.2s ease;
+}
+
+.pf-v5-c-form-control::placeholder {
+  color: #6e6e73;
+}
+
+input {
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+.pf-v5-c-form-control:focus-within {
+  box-shadow: 0 0 0 3px rgba(10, 132, 255, 0.35) !important;
+}
+
+.pf-v5-c-form-control:focus,
+.pf-v5-c-form-control.pf-m-focus {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(10, 132, 255, 0.35) !important;
+}
+
+/* PF5 draws field borders with pseudo-elements */
+.pf-v5-c-form-control::before,
+.pf-v5-c-form-control::after,
+.pf-v5-c-input-group::before,
+.pf-v5-c-input-group::after {
+  border: 0 !important;
+}
+
+.pf-v5-c-button.pf-m-control::before,
+.pf-v5-c-button.pf-m-control::after,
+.pf-v5-c-input-group *,
+.pf-v5-c-form-control *,
+.pf-v5-c-input-group,
+.pf-v5-c-form-control {
+  border: 0 !important;
+  outline: none !important;
+}
+
+.pf-v5-c-input-group {
+  border: 0 !important;
+  border-radius: var(--iam-radius-field) !important;
+  background: rgba(255, 255, 255, 0.08) !important;
+  overflow: hidden;
+}
+
+.pf-v5-c-form-control {
+  display: flex;
+  align-items: center;
+  padding: 0 !important;
+}
+
+.pf-v5-c-form-control input[type='text'],
+.pf-v5-c-form-control input[type='email'],
+.pf-v5-c-form-control input[type='password'],
+.pf-v5-c-form-control > input {
+  flex: 1 1 auto;
+  height: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0 16px !important;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 15px;
+  line-height: normal;
+}
+
+.pf-v5-c-input-group .pf-v5-c-form-control {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.pf-v5-c-input-group:focus-within {
+  box-shadow: 0 0 0 3px rgba(10, 132, 255, 0.35) !important;
+}
+
+.pf-v5-c-input-group__item .pf-v5-c-button,
+.pf-v5-c-button.pf-m-control {
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  color: #86868b;
+  box-shadow: none !important;
+  /* keep the eye icon clear of the rounded right edge */
+  width: 44px;
+  min-width: 44px;
+  margin-right: 8px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* primary button */
+.pf-v5-c-button.pf-m-primary {
+  height: var(--iam-control-h);
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #2f94ff, #0a84ff 55%, #0a7cf0);
+  color: #ffffff;
+  font-size: 16px;
+  font-weight: 600;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 6px 18px -8px rgba(0, 0, 0, 0.85);
+  transition: filter 0.2s ease, transform 0.15s ease;
+}
+
+.pf-v5-c-button.pf-m-primary:hover {
+  filter: brightness(1.06);
+}
+
+.pf-v5-c-button.pf-m-primary:active {
+  transform: scale(0.985);
+}
+
+/* links */
+a,
+.pf-v5-c-button.pf-m-link {
+  color: #0a84ff !important;
+}
+
+.pf-v5-c-login__main-footer-band {
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  background: transparent;
+  color: #86868b;
+}
+
+.pf-v5-c-login__main-footer {
+  color: #6e6e73;
+}
+
+/* messages */
+.pf-v5-c-alert,
+.alert-error,
+.kc-feedback-text {
+  border: 0;
+  border-radius: 12px;
+  background: rgba(255, 69, 58, 0.12);
+  color: #ff6961;
+}
+
+.pf-v5-c-alert.pf-m-success {
+  background: rgba(48, 209, 88, 0.12);
+  color: #4ade80;
+}
+
+.pf-v5-c-alert.pf-m-warning {
+  background: rgba(255, 159, 10, 0.12);
+  color: #ffb340;
+}
+
+.pf-v5-c-alert.pf-m-info {
+  background: rgba(10, 132, 255, 0.12);
+  color: #64b5ff;
+}
+
+/* checkbox + misc */
+input[type='checkbox'] {
+  accent-color: #0a84ff;
+}
+
+.pf-v5-c-helper-text__item-text {
+  color: #86868b;
+}
+
+.pf-v5-c-helper-text__item.pf-m-error .pf-v5-c-helper-text__item-text {
+  color: #ff6961;
+}
+
+/* ---------------------------------------------------------------------------
+   Registration: two columns so the form fits without scrolling.
+--------------------------------------------------------------------------- */
+body:has(#kc-register-form) .pf-v5-c-login__container {
+  width: min(600px, calc(100vw - 32px));
+  max-width: 600px;
+}
+
+#kc-register-form {
+  display: grid !important;
+  grid-template-columns: repeat(6, 1fr);
+  column-gap: var(--iam-gap-field) !important;
+  row-gap: var(--iam-gap-field) !important;
+}
+
+#kc-register-form .pf-v5-c-form__group {
+  margin-top: 0 !important;
+  min-width: 0;
+}
+
+#kc-register-form .pf-v5-c-form__group:has(#firstName) { grid-column: 1 / 4; grid-row: 1; }
+#kc-register-form .pf-v5-c-form__group:has(#lastName) { grid-column: 4 / 7; grid-row: 1; }
+#kc-register-form .pf-v5-c-form__group:has(#chineseName) { grid-column: 1 / 4; grid-row: 2; }
+#kc-register-form .pf-v5-c-form__group:has(#username) { grid-column: 4 / 7; grid-row: 2; }
+#kc-register-form .pf-v5-c-form__group:has(#email) { grid-column: 1 / -1; grid-row: 3; }
+#kc-register-form .pf-v5-c-form__group:has(#employeeId) { grid-column: 1 / -1; grid-row: 4; }
+#kc-register-form .pf-v5-c-form__group:has(#password) { grid-column: 1 / 4; grid-row: 5; }
+#kc-register-form .pf-v5-c-form__group:has(#password-confirm) { grid-column: 4 / 7; grid-row: 5; }
+
+/* the asterisks already mark required fields; drop the legend to save a row */
+body:has(#kc-register-form) .subtitle {
+  display: none;
+}
+
+body:has(#kc-register-form) .pf-v5-c-login__main {
+  padding: 26px 32px 18px;
+}
+
+body:has(#kc-register-form) .pf-v5-c-login__main-header {
+  padding-bottom: 18px;
+}
+
+body:has(#kc-register-form) #kc-header {
+  margin-bottom: 12px;
+}
+
+/* fixed email domain, right aligned and non-interactive */
+.pf-v5-c-form-control.iam-email-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding: 0 !important;
+}
+
+.iam-email-field input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  padding: 0 6px 0 16px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 15px;
+  outline: none;
+}
+
+.iam-email-domain {
+  flex: 0 0 auto;
+  margin: 0 16px 0 0;
+  color: #98989d;
+  font-size: 15px;
+  pointer-events: none;
+  user-select: none;
+  white-space: nowrap;
+}
+
+
+
+/* submit row + footer: the template wraps them in layout helpers, not pf-m-action */
+#kc-register-form > div.col-xs-12 {
+  grid-column: 1 / -1;
+  grid-row: 6;
+  margin-top: 8px;
+}
+
+#kc-register-form > div.col-xs-12 .pf-v5-c-button.pf-m-primary {
+  width: 100%;
+}
+
+#kc-register-form > .pf-v5-c-login__main-footer-band {
+  grid-column: 1 / -1;
+  grid-row: 7;
+  margin-top: 4px;
+  padding-top: 0;
+  border-top: 0;
+  display: flex;
+  justify-content: center;
+}
+
+@media (max-width: 640px) {
+  body:has(#kc-register-form) .pf-v5-c-login__container {
+    width: calc(100vw - 32px);
+    max-width: none;
+  }
+
+  #kc-register-form {
+    grid-template-columns: 1fr;
+  }
+
+  #kc-register-form .pf-v5-c-form__group,
+  #kc-register-form > div.col-xs-12,
+  #kc-register-form > .pf-v5-c-login__main-footer-band {
+    grid-column: 1 / -1 !important;
+    grid-row: auto !important;
+  }
+
+  :root {
+    --iam-control-h: 44px;
+    --iam-gap-label: 6px;
+    --iam-gap-field: 12px;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Submit feedback: gray-out + slow recovery, snackbar for missing fields.
+   Durations come from IAM_TIMING in js/form-feedback.v1.js.
+--------------------------------------------------------------------------- */
+.pf-v5-c-button.pf-m-primary {
+  transition: filter 400ms ease, transform 0.15s ease;
+}
+
+.pf-v5-c-button.pf-m-primary:disabled,
+.pf-v5-c-button.pf-m-primary:disabled:hover,
+.pf-v5-c-button.pf-m-primary:disabled:focus {
+  background: #3a3f46 !important;
+  background-image: none !important;
+  box-shadow: none !important;
+  color: #9aa0a6 !important;
+  opacity: 1 !important;
+  cursor: default;
+  transform: none !important;
+}
+
+.iam-snackbar {
+  position: fixed;
+  left: 50%;
+  bottom: 32px;
+  transform: translate(-50%, 12px);
+  padding: 12px 18px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(28, 28, 30, 0.96);
+  color: #f5f5f7;
+  font-size: 14px;
+  box-shadow: 0 18px 40px -12px rgba(0, 0, 0, 0.85);
+  opacity: 0;
+  transition: opacity 0.25s ease, transform 0.25s ease;
+  pointer-events: none;
+  z-index: 9999;
+}
+
+.iam-snackbar.show {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+/* ---------------------------------------------------------------------------
+   Info / email verification page (#kc-info).
+   Keycloak renders the message summary as a PatternFly alert and the details
+   in #kc-info; both used PF defaults (bold, oversized, tight lines).
+--------------------------------------------------------------------------- */
+body:has(#kc-info) .pf-v5-c-login__container {
+  width: min(420px, calc(100vw - 32px));
+  max-width: 420px;
+}
+
+body:has(#kc-info) .pf-v5-c-login__main {
+  padding: 32px 32px 28px;
+}
+
+body:has(#kc-info) .pf-v5-c-login__main-header {
+  padding: 0 0 18px;
+}
+
+body:has(#kc-info) .pf-v5-c-title {
+  font-size: 26px;
+}
+
+body:has(#kc-info) .pf-v5-c-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0 0 18px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(255, 159, 10, 0.1);
+  color: #ffb340;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+body:has(#kc-info) .pf-v5-c-alert__icon {
+  flex: 0 0 auto;
+  margin: 2px 0 0;
+  color: #ffb340;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+body:has(#kc-info) .pf-v5-c-alert__title,
+body:has(#kc-info) .pf-v5-c-alert .kc-feedback-text {
+  margin: 0;
+  color: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.45;
+}
+
+body:has(#kc-info) #kc-info-message,
+body:has(#kc-info) #kc-info-wrapper {
+  margin: 0;
+  padding: 0;
+}
+
+body:has(#kc-info) #kc-info-message .instruction,
+body:has(#kc-info) #kc-info-message p,
+body:has(#kc-info) #kc-info-wrapper p,
+body:has(#kc-info) .pf-v5-c-login__main-body > p.instruction {
+  margin: 0 0 12px;
+  color: #a1a1a6;
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.55;
+}
+
+body:has(#kc-info) #kc-info-message p:last-child,
+body:has(#kc-info) #kc-info-wrapper p:last-child,
+body:has(#kc-info) .pf-v5-c-login__main-body > p.instruction:last-child {
+  margin-bottom: 0;
+}
+
+body:has(#kc-info) #kc-info-message a,
+body:has(#kc-info) #kc-info-wrapper a {
+  color: #0a84ff !important;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+body:has(#kc-info) #kc-info-message a:hover,
+body:has(#kc-info) #kc-info-wrapper a:hover {
+  text-decoration: underline;
+}
+
+/* ---------------------------------------------------------------------------
+   Email verification (#kc-verify / login-verify-email.ftl) — centred,
+   calm Apple-style confirmation instead of a warning banner.
+--------------------------------------------------------------------------- */
+body:has(.iam-verify) .pf-v5-c-login__container {
+  width: min(400px, calc(100vw - 32px));
+  max-width: 400px;
+}
+
+body:has(.iam-verify) .pf-v5-c-login__main {
+  padding: 34px 32px 30px;
+}
+
+body:has(.iam-verify) .pf-v5-c-login__main-header {
+  padding: 0 0 22px;
+  text-align: center;
+}
+
+body:has(.iam-verify) .pf-v5-c-title {
+  font-size: 24px;
+}
+
+body:has(.iam-verify) .pf-v5-c-login__main-body {
+  padding-block-end: 0 !important;
+  text-align: center;
+}
+
+body:has(.iam-verify) .pf-v5-c-login__main-footer {
+  display: none;
+}
+
+.iam-verify {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.iam-verify__badge {
+  display: block;
+  width: 72px;
+  height: 72px;
+  margin: 2px 0 20px;
+  filter: drop-shadow(0 16px 30px rgba(10, 123, 239, 0.42));
+}
+
+.iam-verify__badge svg {
+  display: block;
+  width: 72px;
+  height: 72px;
+}
+
+.iam-verify__headline {
+  margin: 0 0 6px;
+  color: #f5f5f7;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+.iam-verify__lede {
+  margin: 0;
+  color: #98989d;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.iam-verify__mail {
+  max-width: 100%;
+  margin: 12px 0 0;
+  padding: 9px 16px;
+  overflow-wrap: anywhere;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  color: #f5f5f7;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.iam-verify__hint {
+  margin: 22px 0 0;
+  color: #8e8e93;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.iam-verify__hint a {
+  color: #0a84ff !important;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.iam-verify__hint a:hover {
+  text-decoration: underline;
+}
+
+.iam-verify--plain .iam-verify__lede {
+  color: #c7c7cc;
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+/* ---------------------------------------------------------------------------
+   Logout confirmation (#kc-logout-confirm) — the stock PatternFly block sits
+   flush against the instruction text and stretches the button edge to edge.
+   Give the sentence air, the button a capsule shape and a comfortable height.
+--------------------------------------------------------------------------- */
+#kc-logout-confirm .form-actions {
+  margin: 0;
+}
+
+#kc-logout-confirm p.instruction {
+  margin: 0 0 20px;
+  color: #a1a1a6;
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.55;
+}
+
+#kc-logout-confirm #kc-form-buttons,
+#kc-logout-confirm #kc-form-buttons .pf-v5-c-form__group-control {
+  margin: 0;
+  padding: 0;
+}
+
+#kc-logout-confirm #kc-logout {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 46px;
+  margin: 0;
+  border: 0;
+  border-radius: 999px;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 6px 18px -8px rgba(0, 0, 0, 0.85);
+}
+
+#kc-logout-confirm #kc-info-message {
+  margin-top: 14px;
+}
+
+#kc-logout-confirm #kc-info-message a {
+  color: #0a84ff;
+  font-size: 13px;
+  text-decoration: none;
+}
+
+#kc-logout-confirm #kc-info-message a:hover {
+  text-decoration: underline;
+}
+
+/* ---------------------------------------------------------------------------
+   Verify-email page: resend control with a one-minute cooldown.
+--------------------------------------------------------------------------- */
+.iam-verify__resend {
+  margin: 14px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.iam-resend {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 34px;
+  padding: 0 18px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  color: #f5f5f7;
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: none;
+  transition: background-color 200ms ease;
+}
+
+.iam-resend:hover {
+  background: rgba(255, 255, 255, 0.13);
+}
+
+.iam-resend[hidden] {
+  display: none;
+}
+
+.iam-resend__wait {
+  color: #8e8e93;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------------------------------------------------------------------------
+   "Sign out from other devices" — the checkbox under the password fields was
+   an unlabelled square. Give the row a label-sized text, a real gap to the
+   button and a checkbox that matches the rest of the form.
+--------------------------------------------------------------------------- */
+#kc-form-options {
+  margin: 2px 0 0 !important;
+}
+
+#kc-form-options .checkbox {
+  margin: 0 !important;
+}
+
+#kc-form-options label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--iam-muted, #8e8e93);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+#kc-form-options input[type='checkbox'] {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  flex: 0 0 auto;
+  accent-color: #0a84ff;
+}
+
+#kc-passwd-update-form #kc-form-buttons {
+  margin-top: 18px;
+}
+
+/* Update-password: the "Sign out from other devices" row owns its own markup
+   (login-update-password.ftl), so it can be styled without fighting PatternFly. */
+.iam-sessions {
+  margin: 2px 0 0;
+}
+
+.iam-sessions__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0;
+  color: #8e8e93;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.iam-sessions__label input[type='checkbox'] {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  flex: 0 0 auto;
+  accent-color: #0a84ff;
+}
+
+#kc-passwd-update-form #kc-form-buttons {
+  margin-top: 18px;
+}
+
+/* ---------------------------------------------------------------------------
+   Alerts on the auth pages (e.g. "You need to change your password to activate
+   your account"): one calm block instead of a padded PatternFly banner whose
+   icon floated away from the text.
+--------------------------------------------------------------------------- */
+.pf-v5-c-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  margin: 0 0 4px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.pf-v5-c-alert__icon {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  margin: 2px 0 0;
+  font-size: 13px;
+}
+
+.pf-v5-c-alert__icon i,
+.pf-v5-c-alert__icon svg {
+  font-size: 13px;
+  width: 13px;
+  height: 13px;
+}
+
+.pf-v5-c-alert__title {
+  margin: 0;
+  padding: 0;
+  color: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+.pf-v5-c-alert__description {
+  margin: 4px 0 0;
+  color: inherit;
+  font-size: 12.5px;
+  line-height: 1.5;
+  opacity: 0.85;
+}
+
+/* Action pages (update password / update profile): no dead space under the title. */
+#kc-passwd-update-form,
+#kc-update-profile-form {
+  margin-top: 2px;
+}
+
+#kc-passwd-update-form .pf-v5-c-form__group:first-child,
+#kc-update-profile-form .pf-v5-c-form__group:first-child {
+  margin-top: 0;
+}

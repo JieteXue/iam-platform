@@ -1,0 +1,3497 @@
+openapi: 3.1.0
+info:
+  title: IAM Platform API
+  version: 0.1.0
+  description: |
+    IAM 统一身份与跨平台授权 API。
+
+    业务平台只应调用 `/api/v1/authorization/check` 或
+    `/api/v1/authorization/check-batch`，不要直接访问 Keycloak 或 OpenFGA。
+servers:
+  - url: https://iam.example.com
+    description: 生产
+  - url: http://localhost:8080
+    description: Local dev
+security:
+  - bearerAuth: []
+tags:
+  - name: meta
+    description: 连通性与能力探测（匿名）
+  - name: authorization
+    description: 业务平台使用的授权判定（服务客户端）
+  - name: users
+    description: 用户、身份映射、批量导入与导出（全局管理员）
+  - name: platforms
+    description: 平台、角色、权限、资源、所有者（全局管理员）
+  - name: platform-admin
+    description: 平台超级管理员面：只看/只改本平台
+  - name: onboarding
+    description: 首次登录建档、个人资料、邀请（含匿名预览）
+  - name: groups
+    description: 群组、成员、名单导入导出
+  - name: bindings
+    description: 群组/用户到角色的授权绑定
+  - name: audit
+    description: 审计查询/导出、Outbox 事件
+  - name: reports
+    description: 合规报告（季度权限复核）
+  - name: notifications
+    description: 通知渠道（数据库化 SMTP，测试发送）
+  - name: scim
+    description: SCIM 2.0（Users/Groups，供 HR/IdP 推送）
+  - name: sessions
+    description: 会话可见性与强制下线（Keycloak Admin API）
+  - name: webhooks
+    description: 事件订阅与投递（HMAC 签名、重试、投递历史）
+  - name: health
+    description: 健康检查
+
+paths:
+  /api/v1/meta:
+    get:
+      tags: [meta]
+      summary: Service metadata and limits (anonymous)
+      security: []
+      responses:
+        '200':
+          description: api_version, server_version, authz_engine, capabilities, limits
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  service: { type: string }
+                  api_version: { type: string }
+                  server_version: { type: string }
+                  authz_engine: { type: string, enum: [sql, shadow, openfga] }
+                  registration_mode: { type: string, enum: [open, invite, closed] }
+                  capabilities:
+                    type: array
+                    items: { type: string }
+                  limits:
+                    type: object
+                    additionalProperties: { type: integer }
+                  time: { type: string, format: date-time }
+
+  /healthz:
+    get:
+      tags: [health]
+      security: []
+      summary: Liveness
+      responses:
+        '200': { description: OK }
+  /readyz:
+    get:
+      tags: [health]
+      security: []
+      summary: Readiness (PostgreSQL)
+      responses:
+        '200': { description: Ready }
+        '503': { description: Database unavailable }
+  /metrics:
+    get:
+      tags: [health]
+      security: []
+      summary: Prometheus metrics (internal port)
+      responses:
+        '200': { description: Prometheus text format }
+
+  /api/v1/identity/resolve:
+    post:
+      tags: [authorization]
+      summary: Resolve an OIDC identity (issuer+subject) to an IAM user
+      description: |
+        服务客户端专用。平台收到 JWT 后可以用它把 `sub` 换成 IAM `user_id`，
+        不需要访问管理员用户目录。未知身份返回 404。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [issuer, subject]
+              properties:
+                issuer: { type: string }
+                subject: { type: string }
+      responses:
+        '200':
+          description: user_id, username, display_name, status
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user_id: { type: string, format: uuid }
+                  username: { type: string }
+                  display_name: { type: string }
+                  status: { type: string, enum: [active, pending, disabled] }
+        '404': { description: No IAM user mapped to this identity }
+
+  /api/v1/authorization/check:
+    post:
+      tags: [authorization]
+      summary: Check one authorization question
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CheckRequest' }
+      responses:
+        '200':
+          description: Decision (allowed may be false)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Decision' }
+        '503': { description: 'Engine unavailable; fail closed' }
+  /api/v1/authorization/check-batch:
+    post:
+      tags: [authorization]
+      summary: Check up to 100 authorization questions
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CheckBatchRequest' }
+      responses:
+        '200':
+          description: Batch decisions
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Decision' }
+
+  /api/v1/users:
+    get:
+      tags: [users]
+      summary: List users
+      parameters:
+        - { name: q, in: query, schema: { type: string } }
+        - { name: status, in: query, schema: { type: string, enum: [active, disabled] } }
+        - { name: limit, in: query, schema: { type: integer, default: 50 } }
+        - { name: offset, in: query, schema: { type: integer, default: 0 } }
+      responses:
+        '200':
+          description: Users
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/User' }
+                  total: { type: integer }
+    post:
+      tags: [users]
+      summary: Create internal user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, display_name]
+              properties:
+                username: { type: string }
+                display_name: { type: string }
+                email: { type: string, format: email }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '409': { description: Username already exists }
+  /api/v1/users/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [users]
+      summary: Get user
+      responses:
+        '200':
+          description: User
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+    patch:
+      tags: [users]
+      summary: Update display name or email
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                display_name: { type: string }
+                email: { type: string, format: email }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+  /api/v1/users/{id}/profile/sync:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [users]
+      summary: Project the IAM profile onto Keycloak
+      description: >
+        IAM is the upstream for profile data and Keycloak keeps a projection.
+        This re-projects one user's name, staff id and email; fields where IAM
+        has no value are left untouched and the username is never changed.
+        Use dry_run to preview the diff.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                dry_run: { type: boolean }
+                include_github: { type: boolean }
+      responses:
+        '200':
+          description: Projection result (changed lists the fields that differ)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  subject: { type: string }
+                  changed:
+                    type: array
+                    items: { type: string }
+                  dry_run: { type: boolean }
+                  profile:
+                    type: object
+                    additionalProperties: { type: string }
+        '422':
+          description: The account has no identity managed by this provider
+        '502':
+          description: Keycloak rejected or could not serve the update
+        '503':
+          description: Keycloak is not configured
+  /api/v1/users/{id}/disable:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [users]
+      summary: Disable user (new checks immediately denied)
+      responses:
+        '200':
+          description: Disabled
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+  /api/v1/users/{id}/groups:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [users]
+      summary: Groups of a user
+      responses:
+        '200':
+          description: Groups
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Group' }
+  /api/v1/users/{id}/effective-roles:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+      - { name: platform, in: query, schema: { type: string } }
+    get:
+      tags: [authorization]
+      summary: Effective roles for a user
+      responses:
+        '200':
+          description: Roles
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user_id: { type: string, format: uuid }
+                  platform: { type: string }
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/EffectiveRole' }
+  /api/v1/users/{id}/effective-permissions:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+      - { name: platform, in: query, required: true, schema: { type: string } }
+    get:
+      tags: [authorization]
+      summary: Effective permissions for a user on a platform
+      responses:
+        '200':
+          description: Permissions
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user_id: { type: string, format: uuid }
+                  platform: { type: string }
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/EffectivePermission' }
+  /api/v1/users/{id}/authorization-sources:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+      - { name: platform, in: query, required: true, schema: { type: string } }
+      - { name: permission, in: query, required: true, schema: { type: string } }
+      - { name: resource_type, in: query, schema: { type: string } }
+      - { name: resource_id, in: query, schema: { type: string } }
+    get:
+      tags: [authorization]
+      summary: Explain why a permission is allowed or denied
+      responses:
+        '200':
+          description: Decision with sources
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Decision' }
+
+  /api/v1/me/api-tokens:
+    get:
+      tags: [onboarding]
+      summary: List my personal access tokens
+      description: 只返回元数据（前缀、创建/最近使用/过期时间），不返回 secret。
+      responses:
+        '200':
+          description: Tokens
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/APIToken' }
+    post:
+      tags: [onboarding]
+      summary: Create a personal access token
+      description: |
+        命令行用。token 以 `iam_pat_` 开头，按 GitHub 式分类勾选细粒度 scope
+        （profile/sessions/tokens/github/platform/admin 各自 read/write）。
+        全局管理员且未限定平台时可用 admin scope 操作全局管理面。secret 只在这一次响应里出现。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string, description: 用途备注，如 "laptop" }
+                expires_in_days: { type: integer, minimum: 0, maximum: 3650, default: 90, description: 0 = 不过期 }
+                platform_ids:
+                  type: array
+                  items: { type: string, format: uuid }
+                  description: 限定可用平台；留空 = 本人可管理的全部平台
+                scopes:
+                  type: array
+                  items: { type: string }
+                  description: >-
+                    细粒度权限（profile/sessions/tokens/github/platform/admin 的 read/write）。
+                    省略时默认"全部 read + tokens:write"。admin:* 需全局管理员且平台不限。
+      responses:
+        '201':
+          description: 'Token created; body has token, secret, usage'
+  /api/v1/me/api-tokens/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    patch:
+      tags: [onboarding]
+      summary: Rename a token (GitHub's "note")
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string }
+      responses:
+        '200': { description: Token }
+        '404': { description: Not found or revoked }
+    delete:
+      tags: [onboarding]
+      summary: Delete my personal access token (gone for good)
+      description: 直接删除记录：旧 secret 立即失效，列表里不再出现（审计里留痕）。
+      responses:
+        '200': { description: Deleted }
+        '404': { description: Not found }
+  /api/v1/me/api-tokens/{id}/regenerate:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [onboarding]
+      summary: Rotate a token's secret (old secret dies immediately)
+      responses:
+        '200': { description: 'New secret; name, expiry and platform scope are kept' }
+        '404': { description: Not found or revoked }
+
+  /api/v1/attributes:
+    get:
+      tags: [identity]
+      summary: Shareable user attribute catalog
+      description: >-
+        平台可向 IAM 申请的用户字段目录，按类别分组并标注敏感级别
+        （L1 平台主管理员自助 / L2 全局管理员审批 / L3 审批且需理由 / L4 永不共享）。
+        只返回字段定义，不含任何用户数据。
+      responses:
+        '200':
+          description: Catalog
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  categories:
+                    type: array
+                    items: { type: object }
+                  groups:
+                    type: array
+                    items: { type: object }
+                  defaults:
+                    type: array
+                    items: { type: string }
+                  levels:
+                    type: object
+
+  /api/v1/me/admin-requests:
+    get:
+      tags: [onboarding]
+      summary: Admin requests waiting for me as a primary owner
+      description: 我是平台主管理员时，别人申请当这个平台管理员的待办。
+      responses:
+        '200':
+          description: Requests
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/PlatformRequest' }
+
+  /api/v1/me/platform-requests:
+    get:
+      tags: [onboarding]
+      summary: My platform requests
+      description: 我提交过的平台申请（含审批结果与审批后拿到的 OIDC client 信息）。
+      parameters:
+        - name: status
+          in: query
+          schema: { type: string, enum: [pending, approved, rejected] }
+      responses:
+        '200':
+          description: Requests
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/PlatformRequest' }
+    post:
+      tags: [onboarding]
+      summary: Apply for a new platform
+      description: |
+        任何已激活账号都可以申请新平台。申请人自动成为该平台的平台超级管理员，
+        但平台只在全局管理员批准后才会创建。每人同时只能有一条待审批申请。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code, name, redirect_uris]
+              properties:
+                code: { type: string, description: 小写字母/数字/连字符，2-40 位，建好后不改 }
+                name: { type: string }
+                reason: { type: string }
+                redirect_uris:
+                  type: array
+                  minItems: 1
+                  items: { type: string, format: uri }
+                post_logout_uris:
+                  type: array
+                  items: { type: string, format: uri }
+      responses:
+        '201':
+          description: Pending request
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlatformRequest' }
+        '409': { description: A pending request already exists (per person / per code) }
+        '422': { description: Code, name or callback is invalid }
+
+  /api/v1/platform-requests:
+    get:
+      tags: [platforms]
+      summary: Platform request queue (global administrator)
+      parameters:
+        - name: status
+          in: query
+          schema: { type: string, enum: [pending, approved, rejected], default: pending }
+      responses:
+        '200':
+          description: Requests
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/PlatformRequest' }
+
+  /api/v1/platform-requests/{id}/approve:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [platforms]
+      summary: Approve a platform request
+      description: |
+        一步到位：创建平台与 super_admin 角色、把申请人设为平台 owner、在 Keycloak
+        建好 `<code>-web` OIDC client（回调/登出白名单来自申请）。返回 client secret。
+        已决策的申请再审批返回 409。
+      responses:
+        '200': { description: 'Created platform; body has platform, request, oidc_client_id, oidc_client_secret' }
+        '404': { description: Request not found }
+        '409': { description: Already decided, or the platform code now exists }
+        '502': { description: Keycloak admin API unreachable }
+
+  /api/v1/platform-requests/{id}/reject:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [platforms]
+      summary: Reject a platform request
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                note: { type: string, description: 给申请人的理由（会出现在申请记录里） }
+      responses:
+        '200':
+          description: Rejected request
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlatformRequest' }
+        '409': { description: Already decided }
+
+  /api/v1/platforms:
+    get:
+      tags: [platforms]
+      summary: List platforms
+      responses:
+        '200':
+          description: Platforms
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Platform' }
+    post:
+      tags: [platforms]
+      summary: Create platform
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code, name, owner_user_ids]
+              properties:
+                code: { type: string }
+                name: { type: string }
+                owner_user_ids:
+                  type: array
+                  minItems: 1
+                  items: { type: string, format: uuid }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Platform' }
+  /api/v1/platforms/{id}/roles:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [platforms]
+      summary: List platform roles
+      responses:
+        '200':
+          description: Roles
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Role' }
+    post:
+      tags: [platforms]
+      summary: Create platform role
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code, name]
+              properties:
+                code: { type: string }
+                name: { type: string }
+                description: { type: string }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Role' }
+  /api/v1/platforms/{id}/permissions:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [platforms]
+      summary: List platform permissions
+      responses:
+        '200':
+          description: Permissions
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Permission' }
+    post:
+      tags: [platforms]
+      summary: Create platform permission
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code, name]
+              properties:
+                code: { type: string }
+                name: { type: string }
+                resource_type: { type: string }
+                action: { type: string }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Permission' }
+  /api/v1/roles/{id}/permissions:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [platforms]
+      summary: Role permissions
+      responses:
+        '200':
+          description: Permissions
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Permission' }
+    put:
+      tags: [platforms]
+      summary: Replace role permissions
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [permission_ids]
+              properties:
+                permission_ids:
+                  type: array
+                  items: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Updated permissions
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Permission' }
+
+  /api/v1/groups:
+    get:
+      tags: [groups]
+      summary: List groups
+      parameters:
+        - { name: group_type, in: query, schema: { type: string, enum: [GLOBAL, PLATFORM] } }
+        - { name: platform_id, in: query, schema: { type: string, format: uuid } }
+        - { name: q, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: Groups
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Group' }
+    post:
+      tags: [groups]
+      summary: Create group
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code, name, group_type]
+              properties:
+                code: { type: string }
+                name: { type: string }
+                group_type: { type: string, enum: [GLOBAL, PLATFORM] }
+                platform_id: { type: string, format: uuid, nullable: true }
+                description: { type: string }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Group' }
+  /api/v1/groups/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [groups]
+      summary: Get group
+      responses:
+        '200':
+          description: Group
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Group' }
+    patch:
+      tags: [groups]
+      summary: Update group name/description
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string }
+                description: { type: string }
+                member_filter: { $ref: '#/components/schemas/MemberFilter' }
+                clear_member_filter: { type: boolean }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Group' }
+    delete:
+      tags: [groups]
+      summary: Soft-delete a group (revokes its bindings, detaches child groups)
+      responses:
+        '200':
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string }
+  /api/v1/groups/{id}/members:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [groups]
+      summary: List group members
+      responses:
+        '200':
+          description: Members
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/GroupMember' }
+    post:
+      tags: [groups]
+      summary: Add group member
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [user_id]
+              properties:
+                user_id: { type: string, format: uuid }
+                expires_at: { type: string, format: date-time, nullable: true }
+      responses:
+        '200':
+          description: Member
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GroupMember' }
+  /api/v1/groups/{id}/members/{userId}:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+      - { name: userId, in: path, required: true, schema: { type: string, format: uuid } }
+    delete:
+      tags: [groups]
+      summary: Remove group member
+      responses:
+        '204': { description: Removed }
+
+  /api/v1/group-role-bindings:
+    get:
+      tags: [bindings]
+      summary: List group role bindings
+      parameters:
+        - { name: group_id, in: query, schema: { type: string, format: uuid } }
+        - { name: platform_id, in: query, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Bindings
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/GroupRoleBinding' }
+    post:
+      tags: [bindings]
+      summary: Grant a role to a group
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateBinding' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GroupRoleBinding' }
+  /api/v1/group-role-bindings/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    delete:
+      tags: [bindings]
+      summary: Revoke a group role binding
+      responses:
+        '200':
+          description: Revoked
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GroupRoleBinding' }
+  /api/v1/user-role-bindings:
+    get:
+      tags: [bindings]
+      summary: List user role bindings
+      parameters:
+        - { name: user_id, in: query, schema: { type: string, format: uuid } }
+        - { name: platform_id, in: query, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Bindings
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/UserRoleBinding' }
+    post:
+      tags: [bindings]
+      summary: Grant a role directly to a user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateUserBinding' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserRoleBinding' }
+  /api/v1/user-role-bindings/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    delete:
+      tags: [bindings]
+      summary: Revoke a user role binding
+      responses:
+        '200':
+          description: Revoked
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserRoleBinding' }
+
+  /api/v1/audit-logs:
+    get:
+      tags: [audit]
+      summary: List audit logs
+      parameters:
+        - { name: limit, in: query, schema: { type: integer, default: 50 } }
+        - { name: offset, in: query, schema: { type: integer, default: 0 } }
+      responses:
+        '200':
+          description: Audit logs
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/AuditLog' }
+  /api/v1/outbox-events/{id}/retry:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer } }
+    post:
+      tags: [audit]
+      summary: Requeue a failed outbox event
+      responses:
+        '200':
+          description: Event requeued
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: { type: integer }
+                  status: { type: string, enum: [pending] }
+  /api/v1/outbox-events:
+    get:
+      tags: [audit]
+      summary: List outbox events
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [pending, processing, done, failed] } }
+        - { name: limit, in: query, schema: { type: integer, default: 50 } }
+      responses:
+        '200':
+          description: Outbox events
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/OutboxEvent' }
+
+  /api/v1/me/platforms:
+    get:
+      tags: [platform-admin]
+      summary: Platforms the caller can administer
+      description: |
+        全局管理员返回全部平台（global_admin=true）；平台超级管理员只返回自己拥有
+        super_admin 的平台。这是平台管理员控制台唯一会调用的非平台内接口。
+      responses:
+        '200':
+          description: Platforms
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  global_admin: { type: boolean }
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Platform' }
+  /api/v1/platform-admin/{platformId}/summary:
+    parameters: [ { $ref: '#/components/parameters/PlatformId' } ]
+    get:
+      tags: [platform-admin]
+      summary: Platform overview for its super administrators
+      responses:
+        '200': { description: Platform, roles, permissions, resources, groups, group_total }
+        '403': { description: Caller is not a super administrator of this platform }
+  /api/v1/platform-admin/{platformId}/integration:
+    parameters: [ { $ref: '#/components/parameters/PlatformId' } ]
+    get:
+      tags: [platform-admin]
+      summary: Read this platform's API integration
+      responses:
+        '200': { description: 'Integration: base_url, audience, capabilities, status' }
+        '404': { description: No integration registered }
+    put:
+      tags: [platform-admin]
+      summary: Register or update this platform's API integration
+      description: 'base_url (https) + audience + capabilities (profile bool, resources[]{type,verbs}).'
+      responses:
+        '200': { description: Saved integration }
+        '422': { description: Invalid base_url or capabilities }
+  /api/v1/platform-admin/{platformId}/integration/test:
+    parameters: [ { $ref: '#/components/parameters/PlatformId' } ]
+    post:
+      tags: [platform-admin]
+      summary: Exchange a token and hit GET /iam/v1/profile to verify the integration
+      responses:
+        '200': { description: '{ok, status}' }
+        '502': { description: Exchange or reachability failed }
+  /api/v1/me/integrations:
+    get:
+      tags: [onboarding]
+      summary: Platforms with an API integration a personal token may be granted (for the token picker)
+      responses:
+        '200': { description: 'items[]: platform_id, platform_code, platform_name, actions[]' }
+  /api/v1/integrations/{platformCode}/invoke:
+    parameters:
+      - { name: platformCode, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [onboarding]
+      summary: Invoke a platform's standard action as the token's owner (PAT only)
+      description: 'Body: {action,id?,query?,data?}. Returns {status, body} from the platform.'
+      responses:
+        '200': { description: '{status, body} (upstream status/body)' }
+        '403': { description: pat_required / insufficient_grant }
+        '404': { description: integration_not_found }
+        '422': { description: unsupported_action }
+        '502': { description: integration_exchange_failed / integration_unreachable }
+  /api/v1/platform-admin/{platformId}/audit:
+    parameters: [ { $ref: '#/components/parameters/PlatformId' } ]
+    get:
+      tags: [platform-admin]
+      summary: Platform-scoped audit trail (the path pins the platform)
+      description: >-
+        The same filters as /api/v1/audit-logs (action, actor, q, from, to), but
+        the platform is fixed to the path: a platform administrator can never
+        widen the query to another platform.
+      responses:
+        '200': { description: Audit page }
+        '400': { description: Malformed query string or timestamps }
+        '403': { description: Caller is not a super administrator of this platform }
+  /api/v1/platform-admin/{platformId}/owners:
+    parameters: [ { $ref: '#/components/parameters/PlatformId' } ]
+    get:
+      tags: [platform-admin]
+      summary: List platform owners (read-only)
+      description: |
+        平台超级管理员只能看，不能加/换负责人 —— 那属于 IAM 的全局决定
+        （`POST|DELETE /api/v1/platforms/{id}/owners`，仅全局管理员）。
+      responses:
+        '200': { description: Owners }
+  /api/v1/platform-admin/{platformId}/admins:
+    parameters: [ { $ref: '#/components/parameters/PlatformId' } ]
+    post:
+      tags: [platform-admin]
+      summary: Appoint a platform administrator (primary owner only)
+      description: |
+        平台主管理员（每个平台只有一个）把某人加为平台管理员（`super_admin`）。
+        普通平台管理员没这个权限。主管理员身份只能通过 `PUT /primary-owner` 转交。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [user_id]
+              properties:
+                user_id: { type: string, format: uuid }
+      responses:
+        '200': { description: Administrator added }
+        '403': { description: Caller is not the primary owner }
+  /api/v1/platform-admin/{platformId}/admins/{userId}:
+    parameters:
+      - { $ref: '#/components/parameters/PlatformId' }
+      - { $ref: '#/components/parameters/UserId' }
+    delete:
+      tags: [platform-admin]
+      summary: Remove a platform administrator (primary owner only)
+      description: 主管理员本人不能这样被移除，必须先转交。
+      responses:
+        '204': { description: Removed }
+        '403': { description: Caller is not the primary owner }
+        '422': { description: Target is the primary owner }
+  /api/v1/platform-admin/{platformId}/primary-owner:
+    parameters: [ { $ref: '#/components/parameters/PlatformId' } ]
+    put:
+      tags: [platform-admin]
+      summary: Hand the primary owner role to another administrator
+      description: |
+        转交后原主管理员自动降级为普通平台管理员；继任者必须已经是该平台的管理员。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [user_id]
+              properties:
+                user_id: { type: string, format: uuid }
+      responses:
+        '200': { description: New primary owner }
+        '403': { description: Caller is not the primary owner }
+        '422': { description: Successor is not an administrator of this platform }
+  /api/v1/platform-admin/{platformId}/oidc:
+    parameters: [ { $ref: '#/components/parameters/PlatformId' } ]
+    get:
+      tags: [platform-admin]
+      summary: This platform's sign-in settings (OIDC client)
+      description: |
+        登录 client `<code>-web` 的现状：回调白名单、登出跳转、web origin、client secret。
+        `exists=false` 表示还没建（可以用 PUT 建）。
+      responses:
+        '200': { description: 'client_id, exists, issuer, redirect_uris, post_logout_uris, web_origins, client_secret' }
+        '503': { description: Keycloak admin API not configured }
+    put:
+      tags: [platform-admin]
+      summary: Change the login callback / post-logout allowlists
+      description: 平台管理员可改自己的登录回调与登出跳转；缺 client 时会一并创建。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [redirect_uris]
+              properties:
+                redirect_uris:
+                  type: array
+                  minItems: 1
+                  items: { type: string, format: uri }
+                post_logout_uris:
+                  type: array
+                  items: { type: string, format: uri }
+      responses:
+        '200': { description: 'Updated; body returns the client secret too' }
+        '422': { description: No valid login callback given }
+        '502': { description: Keycloak admin API unreachable }
+  /api/v1/platform-admin/{platformId}/oidc/rotate-secret:
+    parameters: [ { $ref: '#/components/parameters/PlatformId' } ]
+    post:
+      tags: [platform-admin]
+      summary: Rotate this platform's OIDC client secret
+      description: 旧 secret 立刻失效；回调/登出白名单不变。
+      responses:
+        '200': { description: 'client_id + new client_secret' }
+        '404': { description: The platform has no OIDC client yet }
+        '502': { description: Keycloak admin API unreachable }
+
+  /api/v1/platform-admin/{platformId}/requests:
+    parameters: [ { $ref: '#/components/parameters/PlatformId' } ]
+    get:
+      tags: [platform-admin]
+      summary: Admin requests waiting for this platform's primary owner
+      parameters:
+        - name: status
+          in: query
+          schema: { type: string, enum: [pending, approved, rejected], default: pending }
+      responses:
+        '200': { description: Requests }
+  /api/v1/platform-admin/{platformId}/requests/{requestId}/approve:
+    parameters:
+      - { $ref: '#/components/parameters/PlatformId' }
+      - { $ref: '#/components/parameters/Id' }
+    post:
+      tags: [platform-admin]
+      summary: Approve an admin request (primary owner only)
+      responses:
+        '200': { description: 'Applicant is now a platform administrator' }
+        '403': { description: Caller is not the primary owner }
+        '409': { description: Already decided }
+  /api/v1/platform-admin/{platformId}/requests/{requestId}/reject:
+    parameters:
+      - { $ref: '#/components/parameters/PlatformId' }
+      - { $ref: '#/components/parameters/Id' }
+    post:
+      tags: [platform-admin]
+      summary: Reject an admin request (primary owner only)
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                note: { type: string }
+      responses:
+        '200': { description: Rejected }
+        '403': { description: Caller is not the primary owner }
+
+  /api/v1/platform-admin/{platformId}/roles:
+    parameters: [ { $ref: '#/components/parameters/PlatformId' } ]
+    get:
+      tags: [platform-admin]
+      summary: List platform roles
+      responses:
+        '200': { description: Roles }
+    post:
+      tags: [platform-admin]
+      summary: Create a platform role
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code, name]
+              properties:
+                code: { type: string }
+                name: { type: string }
+                description: { type: string }
+      responses:
+        '201': { description: Created }
+  /api/v1/platform-admin/{platformId}/roles/{roleId}:
+    parameters:
+      - { $ref: '#/components/parameters/PlatformId' }
+      - { $ref: '#/components/parameters/RoleId' }
+    patch:
+      tags: [platform-admin]
+      summary: Rename a platform role (the code stays)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string }
+                description: { type: string }
+      responses:
+        '200': { description: Role }
+        '409': { description: Role is held by somebody, or the role is the super administrator role }
+    delete:
+      tags: [platform-admin]
+      summary: Delete a role nobody holds (revoke its bindings first)
+      responses:
+        '204': { description: Deleted }
+        '409': { description: Role is still held by a person or group }
+  /api/v1/platform-admin/{platformId}/roles/{roleId}/permissions:
+    parameters:
+      - { $ref: '#/components/parameters/PlatformId' }
+      - { $ref: '#/components/parameters/RoleId' }
+    get:
+      tags: [platform-admin]
+      summary: Permissions granted to a role
+      responses:
+        '200': { description: Permissions }
+    put:
+      tags: [platform-admin]
+      summary: Replace the permission set of a role
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [permission_ids]
+              properties:
+                permission_ids:
+                  type: array
+                  items: { type: string, format: uuid }
+      responses:
+        '200': { description: Permissions }
+  /api/v1/platform-admin/{platformId}/permissions:
+    parameters: [ { $ref: '#/components/parameters/PlatformId' } ]
+    get:
+      tags: [platform-admin]
+      summary: List platform permissions
+      responses:
+        '200': { description: Permissions }
+    post:
+      tags: [platform-admin]
+      summary: Create a platform permission
+      responses:
+        '201': { description: Created }
+  /api/v1/platform-admin/{platformId}/resources:
+    parameters: [ { $ref: '#/components/parameters/PlatformId' } ]
+    get:
+      tags: [platform-admin]
+      summary: List platform resources
+      responses:
+        '200': { description: Resources }
+    post:
+      tags: [platform-admin]
+      summary: Create a platform resource
+      responses:
+        '201': { description: Created }
+  /api/v1/platform-admin/{platformId}/users:
+    parameters: [ { $ref: '#/components/parameters/PlatformId' } ]
+    get:
+      tags: [platform-admin]
+      summary: Search users (read-only, for group membership)
+      parameters:
+        - { name: q, in: query, schema: { type: string } }
+        - { name: limit, in: query, schema: { type: integer, default: 50 } }
+        - { name: offset, in: query, schema: { type: integer, default: 0 } }
+      responses:
+        '200': { description: Users }
+  /api/v1/platform-admin/{platformId}/members/{userId}/sessions:
+    parameters:
+      - { $ref: '#/components/parameters/PlatformId' }
+      - { name: userId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [platform-admin]
+      summary: Read-only sign-in sessions of a member, scoped to this platform
+      description: Returns only sessions that touch this platform's sign-in client, and only for users who hold access in the platform (404 otherwise). Answered 501 when Keycloak is not configured.
+      responses:
+        '200': { description: Sessions of the member, platform-scoped, without personal contact details }
+        '403': { description: Not a super administrator of this platform }
+        '404': { description: Unknown user, or the user is not a member of this platform }
+        '501': { description: Session management is not configured }
+  /api/v1/platform-admin/{platformId}/groups:
+    parameters: [ { $ref: '#/components/parameters/PlatformId' } ]
+    get:
+      tags: [platform-admin]
+      summary: List platform groups (server-side search and pagination)
+      parameters:
+        - { name: q, in: query, schema: { type: string } }
+        - { name: limit, in: query, schema: { type: integer, default: 50 } }
+        - { name: offset, in: query, schema: { type: integer, default: 0 } }
+      responses:
+        '200': { description: Groups with total }
+    post:
+      tags: [platform-admin]
+      summary: Create a platform group
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code, name]
+              properties:
+                code: { type: string }
+                name: { type: string }
+                description: { type: string }
+                parent_group_id:
+                  type: string
+                  format: uuid
+                  description: 可选父群组（必须与子群组同平台）；子群组继承父群组的角色绑定
+      responses:
+        '201': { description: Created }
+  /api/v1/platform-admin/{platformId}/groups/import:
+    parameters: [ { $ref: '#/components/parameters/PlatformId' } ]
+    post:
+      tags: [platform-admin]
+      summary: Bulk import platform groups (group_type is forced to PLATFORM)
+      responses:
+        '200': { description: Per-row import results }
+  /api/v1/platform-admin/{platformId}/groups/export:
+    parameters: [ { $ref: '#/components/parameters/PlatformId' } ]
+    get:
+      tags: [platform-admin]
+      summary: Export platform groups as CSV (UTF-8 BOM)
+      responses:
+        '200': { description: CSV }
+  /api/v1/platform-admin/{platformId}/groups/{groupId}/members:
+    parameters:
+      - { $ref: '#/components/parameters/PlatformId' }
+      - { $ref: '#/components/parameters/GroupId' }
+    get:
+      tags: [platform-admin]
+      summary: List group members
+      responses:
+        '200': { description: Members with total }
+    post:
+      tags: [platform-admin]
+      summary: Add a member
+      responses:
+        '200': { description: Member }
+  /api/v1/platform-admin/{platformId}/groups/{groupId}/members/{userId}:
+    parameters:
+      - { $ref: '#/components/parameters/PlatformId' }
+      - { $ref: '#/components/parameters/GroupId' }
+      - { $ref: '#/components/parameters/UserId' }
+    delete:
+      tags: [platform-admin]
+      summary: Remove a member
+      responses:
+        '204': { description: Removed }
+  /api/v1/platform-admin/{platformId}/groups/{groupId}/members/import:
+    parameters:
+      - { $ref: '#/components/parameters/PlatformId' }
+      - { $ref: '#/components/parameters/GroupId' }
+    post:
+      tags: [platform-admin]
+      summary: Bulk import group members (username / email / user_id)
+      responses:
+        '200': { description: Per-row import results }
+  /api/v1/platform-admin/{platformId}/groups/{groupId}/members/export:
+    parameters:
+      - { $ref: '#/components/parameters/PlatformId' }
+      - { $ref: '#/components/parameters/GroupId' }
+    get:
+      tags: [platform-admin]
+      summary: Export group roster as CSV
+      responses:
+        '200': { description: CSV }
+  /api/v1/platform-admin/{platformId}/bindings:
+    parameters: [ { $ref: '#/components/parameters/PlatformId' } ]
+    get:
+      tags: [platform-admin]
+      summary: List group→role bindings inside the platform
+      responses:
+        '200': { description: Bindings }
+    post:
+      tags: [platform-admin]
+      summary: Bind a platform group to a platform role
+      responses:
+        '201': { description: Created }
+  /api/v1/platform-admin/{platformId}/user-bindings:
+    parameters: [ { $ref: '#/components/parameters/PlatformId' } ]
+    get:
+      tags: [platform-admin]
+      summary: List direct user→role bindings inside the platform (optional user_ids)
+      parameters:
+        - { name: user_ids, in: query, schema: { type: string }, description: comma-separated user UUIDs }
+      responses:
+        '200': { description: Bindings }
+    post:
+      tags: [platform-admin]
+      summary: Grant one platform role to a batch of users at one scope
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [user_ids, role_id]
+              properties:
+                user_ids: { type: array, items: { type: string, format: uuid } }
+                role_id: { type: string, format: uuid }
+                scope_type: { type: string, enum: [GLOBAL, PROJECT, RESOURCE] }
+                scope_id: { type: string, format: uuid }
+      responses:
+        '201': { description: '{granted, skipped}' }
+        '403': { description: Role belongs to another platform }
+    delete:
+      tags: [platform-admin]
+      summary: Revoke one platform role from a batch of users at one scope
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [user_ids, role_id]
+              properties:
+                user_ids: { type: array, items: { type: string, format: uuid } }
+                role_id: { type: string, format: uuid }
+                scope_type: { type: string, enum: [GLOBAL, PROJECT, RESOURCE] }
+                scope_id: { type: string, format: uuid }
+      responses:
+        '200': { description: '{revoked}' }
+  /api/v1/platform-admin/{platformId}/bindings/{bindingId}:
+    parameters:
+      - { $ref: '#/components/parameters/PlatformId' }
+      - { $ref: '#/components/parameters/BindingId' }
+    delete:
+      tags: [platform-admin]
+      summary: Revoke a binding
+      responses:
+        '200': { description: Revoked }
+
+  /api/v1/me/profile:
+    get:
+      tags: [onboarding]
+      summary: Current user profile (provisions the account on first login)
+      responses:
+        '200':
+          description: |
+            user（含 status/email_verified/provisioned_by/last_login_at）、created/linked、
+            invites_applied 以及当前 OIDC identity。
+        '403': { description: registration_closed / pending / disabled }
+    patch:
+      tags: [onboarding]
+      summary: Update the display name (the only self-service field owned by IAM)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [display_name]
+              properties:
+                display_name: { type: string }
+      responses:
+        '200': { description: Updated }
+  /api/v1/me/profile/completion:
+    get:
+      tags: [onboarding]
+      summary: What the identity profile is still missing (works before provisioning)
+      description: >-
+        Returns `required`, the missing field list (`real_name`, `employee_id`)
+        and the values currently stored in Keycloak, so the portal can render a
+        completion form instead of redirecting to the account console.
+      responses:
+        '200': { description: Completion state }
+        '503': { description: keycloak_unavailable }
+    put:
+      tags: [onboarding]
+      summary: Complete the profile and provision the account
+      description: >-
+        Writes first/last/Chinese name and the student/staff id into Keycloak
+        (the profile source of truth) and then provisions the IAM row. Callable
+        while the account is not provisioned yet; refuses when an existing IAM
+        row is pending or disabled.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                first_name: { type: string }
+                last_name: { type: string }
+                chinese_name: { type: string }
+                employee_id: { type: string }
+      responses:
+        '200': { description: "user + completion state" }
+        '403': { description: account_not_active }
+        '422': { description: validation_failed }
+        '502': { description: keycloak_unavailable }
+  /api/v1/users/{id}/approve:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [users]
+      summary: Approve a self-registered (pending) account
+      responses:
+        '200': { description: Active user }
+  /api/v1/users/{id}/enable:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [users]
+      summary: Re-enable a disabled account
+      responses:
+        '200': { description: Active user }
+  /api/v1/invitations:
+    get:
+      tags: [onboarding]
+      summary: List invitations
+      parameters:
+        - { name: platform_id, in: query, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Invitations }
+    post:
+      tags: [onboarding]
+      summary: Invite an email address to a platform with roles/groups (emails platform-wide invites only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, platform_id]
+              properties:
+                email: { type: string, format: email }
+                platform_id: { type: string, format: uuid }
+                group_ids:
+                  type: array
+                  items: { type: string, format: uuid }
+                role_ids:
+                  type: array
+                  items: { type: string, format: uuid }
+                expires_in_hours: { type: integer, default: 168 }
+                send_email:
+                  type: boolean
+                  description: |
+                    Omitted means "email platform-wide invitations only": an
+                    invitation that carries group_ids (a pure group membership)
+                    is applied on the person's next sign-in and is not emailed.
+                    Set true to force a notification, false to silence one.
+      responses:
+        '201':
+          description: |
+            invitation + token + link（`/?invitation=<token>`）。token 只返回一次，
+            数据库只保存 sha256。`delivery` is `queued|suppressed|failed|skipped`
+            (`skipped` = intentionally not emailed); `email_job_id` identifies the
+            queued row and `email_sent` is deprecated (true means queued).
+  /api/v1/invitations/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    delete:
+      tags: [onboarding]
+      summary: Revoke a pending invitation
+      responses:
+        '204': { description: Revoked }
+  /api/v1/public/invitations/{token}:
+    get:
+      tags: [onboarding]
+      summary: Public invitation preview for the registration page
+      security: []
+      parameters:
+        - { name: token, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: 'status, 脱敏 email, platform{code,name}, expires_at, role_count, group_count' }
+        '404': { description: Unknown token }
+  /api/v1/platform-admin/{platformId}/invitations:
+    parameters: [ { $ref: '#/components/parameters/PlatformId' } ]
+    get:
+      tags: [onboarding]
+      summary: Platform invitations
+      responses:
+        '200': { description: Invitations }
+    post:
+      tags: [onboarding]
+      summary: Invite someone to this platform (platform_id is forced to the path value)
+      responses:
+        '201': { description: 'invitation + token + link; delivery=queued|suppressed|failed|skipped' }
+  /api/v1/platform-admin/{platformId}/invitations/{invitationId}:
+    parameters:
+      - { $ref: '#/components/parameters/PlatformId' }
+      - { $ref: '#/components/parameters/InvitationId' }
+    delete:
+      tags: [onboarding]
+      summary: Revoke an invitation of this platform
+      responses:
+        '204': { description: Revoked }
+        '403': { description: Invitation belongs to another platform }
+
+  /api/v1/me/memberships:
+    get:
+      tags: [onboarding]
+      summary: Platforms and roles the caller holds (self-service)
+      responses:
+        '200': { description: 'platforms[{id,code,name,roles[]}]' }
+  /api/v1/me/groups:
+    get:
+      tags: [onboarding]
+      summary: Groups the caller belongs to (self-service, paginated)
+      parameters:
+        - { name: q, in: query, schema: { type: string } }
+        - { name: limit, in: query, schema: { type: integer, default: 50 } }
+        - { name: offset, in: query, schema: { type: integer, default: 0 } }
+      responses:
+        '200': { description: Groups with total }
+  /api/v1/me/directory/users/{username}:
+    get:
+      tags: [onboarding]
+      summary: Exact username lookup used by platform co-creator pickers
+      parameters:
+        - { name: username, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: 'user_id, username, display_name, status' }
+        '404': { description: User not found or inactive }
+  /api/v1/me/roles:
+    get:
+      tags: [onboarding]
+      summary: Effective roles of the caller in one platform
+      parameters:
+        - { name: platform, in: query, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Effective roles }
+        '422': { description: platform is required }
+  /api/v1/me/permissions:
+    get:
+      tags: [onboarding]
+      summary: Effective permissions of the caller in one platform
+      parameters:
+        - { name: platform, in: query, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Effective permissions }
+  /api/v1/me/authorization-sources:
+    get:
+      tags: [onboarding]
+      summary: Explain why the caller is (not) allowed (same engine as /authorization/check)
+      parameters:
+        - { name: platform, in: query, required: true, schema: { type: string } }
+        - { name: permission, in: query, required: true, schema: { type: string } }
+        - { name: resource_type, in: query, schema: { type: string } }
+        - { name: resource_id, in: query, schema: { type: string } }
+      responses:
+        '200': { description: Decision with sources }
+  /api/v1/groups/{id}/disable:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [groups]
+      summary: Disable a group (its authorization stops immediately)
+      responses:
+        '200': { description: Group }
+  /api/v1/groups/{id}/enable:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [groups]
+      summary: Re-enable a group
+      responses:
+        '200': { description: Group }
+  /api/v1/roles/{id}/disable:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [platforms]
+      summary: Disable a role (super_admin cannot be disabled)
+      responses:
+        '200': { description: Role }
+        '422': { description: Super administrator role }
+  /api/v1/roles/{id}/enable:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [platforms]
+      summary: Re-enable a role
+      responses:
+        '200': { description: Role }
+  /api/v1/platforms/{id}/disable:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [platforms]
+      summary: Disable a platform (global administrator only)
+      responses:
+        '200': { description: Platform }
+  /api/v1/platforms/{id}/enable:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [platforms]
+      summary: Re-enable a platform
+      responses:
+        '200': { description: Platform }
+  /api/v1/platform-admin/{platformId}/groups/{groupId}/duplicate:
+    parameters:
+      - { $ref: '#/components/parameters/PlatformId' }
+      - { $ref: '#/components/parameters/GroupId' }
+    post:
+      tags: [platform-admin]
+      summary: Copy a group with its members and role bindings
+      description: The copy lands in the same platform and parent; child groups are not copied.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code, name]
+              properties:
+                code: { type: string }
+                name: { type: string }
+      responses:
+        '201':
+          description: Group
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Group' }
+        '409': { description: Code already used in this platform }
+        '422': { description: Missing fields or the source group is not active }
+
+  /api/v1/platform-admin/{platformId}/groups/{groupId}/move:
+    parameters:
+      - { $ref: '#/components/parameters/PlatformId' }
+      - { $ref: '#/components/parameters/GroupId' }
+    post:
+      tags: [platform-admin]
+      summary: Move a group (re-parent it, or lift it to the platform root)
+      description: The parent must belong to the same platform; cycles are refused. Descendants follow automatically and keep inheriting the ancestors' roles.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                parent_group_id: { type: string, format: uuid, nullable: true, description: null puts the group at the platform root }
+      responses:
+        '200':
+          description: Group
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Group' }
+        '404': { description: Group not found }
+        '422': { description: Parent in another platform, disabled group, or a cycle }
+
+  /api/v1/platform-admin/{platformId}/groups/{groupId}:
+    parameters:
+      - { $ref: '#/components/parameters/PlatformId' }
+      - { $ref: '#/components/parameters/GroupId' }
+    patch:
+      tags: [platform-admin]
+      summary: Rename a platform group
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string }
+                description: { type: string }
+      responses:
+        '200': { description: Updated }
+        '403': { description: Group belongs to another platform }
+    delete:
+      tags: [platform-admin]
+      summary: Delete a platform group
+      description: Soft-deletes the group, revokes its bindings, disables members and detaches child groups.
+      responses:
+        '200': { description: Deleted }
+        '403': { description: Group belongs to another platform }
+  /api/v1/platform-admin/{platformId}/groups/{groupId}/disable:
+    parameters:
+      - { $ref: '#/components/parameters/PlatformId' }
+      - { $ref: '#/components/parameters/GroupId' }
+    post:
+      tags: [platform-admin]
+      summary: Disable a platform group
+      responses:
+        '200': { description: Group }
+  /api/v1/platform-admin/{platformId}/groups/{groupId}/enable:
+    parameters:
+      - { $ref: '#/components/parameters/PlatformId' }
+      - { $ref: '#/components/parameters/GroupId' }
+    post:
+      tags: [platform-admin]
+      summary: Re-enable a platform group
+      responses:
+        '200': { description: Group }
+  /api/v1/platform-admin/{platformId}/roles/{roleId}/disable:
+    parameters:
+      - { $ref: '#/components/parameters/PlatformId' }
+      - { $ref: '#/components/parameters/RoleId' }
+    post:
+      tags: [platform-admin]
+      summary: Disable a platform role
+      responses:
+        '200': { description: Role }
+  /api/v1/platform-admin/{platformId}/roles/{roleId}/enable:
+    parameters:
+      - { $ref: '#/components/parameters/PlatformId' }
+      - { $ref: '#/components/parameters/RoleId' }
+    post:
+      tags: [platform-admin]
+      summary: Re-enable a platform role
+      responses:
+        '200': { description: Role }
+
+  /api/v1/platform-admin/{platformId}/permissions/{permissionId}:
+    parameters:
+      - { $ref: '#/components/parameters/PlatformId' }
+      - { $ref: '#/components/parameters/Id' }
+    patch:
+      tags: [platform-admin]
+      summary: Rename a permission (code/resource/action stay)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string }
+      responses:
+        '200': { description: Permission }
+    delete:
+      tags: [platform-admin]
+      summary: Delete a permission no role grants
+      responses:
+        '204': { description: Deleted }
+        '409': { description: A role still grants this permission }
+
+  /api/v1/permissions/{id}/disable:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [platforms]
+      summary: Disable a permission (checks stop matching it)
+      responses:
+        '200': { description: Permission }
+  /api/v1/permissions/{id}/enable:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [platforms]
+      summary: Re-enable a permission
+      responses:
+        '200': { description: Permission }
+  /api/v1/resources/{id}/disable:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [platforms]
+      summary: Disable a resource (checks scoped to it are denied)
+      responses:
+        '200': { description: Resource }
+  /api/v1/resources/{id}/enable:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [platforms]
+      summary: Re-enable a resource
+      responses:
+        '200': { description: Resource }
+  /api/v1/platform-admin/{platformId}/permissions/{permissionId}/disable:
+    parameters:
+      - { $ref: '#/components/parameters/PlatformId' }
+      - { $ref: '#/components/parameters/Id' }
+    post:
+      tags: [platform-admin]
+      summary: Platform admin disables one of its permissions
+      responses:
+        '200': { description: Permission }
+  /api/v1/platform-admin/{platformId}/permissions/{permissionId}/enable:
+    parameters:
+      - { $ref: '#/components/parameters/PlatformId' }
+      - { $ref: '#/components/parameters/Id' }
+    post:
+      tags: [platform-admin]
+      summary: Platform admin re-enables a permission
+      responses:
+        '200': { description: Permission }
+  /api/v1/platform-admin/{platformId}/resources/{resourceId}/disable:
+    parameters:
+      - { $ref: '#/components/parameters/PlatformId' }
+      - { $ref: '#/components/parameters/Id' }
+    post:
+      tags: [platform-admin]
+      summary: Platform admin disables a resource
+      responses:
+        '200': { description: Resource }
+  /api/v1/platform-admin/{platformId}/resources/{resourceId}/enable:
+    parameters:
+      - { $ref: '#/components/parameters/PlatformId' }
+      - { $ref: '#/components/parameters/Id' }
+    post:
+      tags: [platform-admin]
+      summary: Platform admin re-enables a resource
+      responses:
+        '200': { description: Resource }
+  /api/v1/invitations/{id}/resend:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [onboarding]
+      summary: Rotate the invitation token, extend validity and resend the email
+      responses:
+        '200': { description: 'invitation + token + link; delivery=queued|suppressed|failed, email_job_id, email_sent (deprecated: queued)' }
+        '422': { description: Only pending invitations can be resent }
+  /api/v1/platform-admin/{platformId}/invitations/{invitationId}/resend:
+    parameters:
+      - { $ref: '#/components/parameters/PlatformId' }
+      - { $ref: '#/components/parameters/InvitationId' }
+    post:
+      tags: [onboarding]
+      summary: Platform admin resends one of its invitations
+      responses:
+        '200': { description: 'invitation + token + link; delivery=queued|suppressed|failed, email_job_id, email_sent (deprecated: queued)' }
+
+  /api/v1/users/{id}/identities:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [users]
+      summary: External identities bound to a user
+      responses:
+        '200': { description: OK }
+    post:
+      tags: [users]
+      summary: Bind an external identity
+      responses:
+        '201': { description: OK }
+
+  /api/v1/users/import:
+    post:
+      tags: [users]
+      summary: Bulk import users (optional issuer/subject pre-binding)
+      responses:
+        '200': { description: OK }
+
+  /api/v1/users/export:
+    get:
+      tags: [users]
+      summary: Export users as CSV
+      responses:
+        '200': { description: OK }
+
+  /api/v1/groups/import:
+    post:
+      tags: [groups]
+      summary: Bulk import groups (row-level results)
+      responses:
+        '200': { description: OK }
+
+  /api/v1/groups/{id}/members/import:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [groups]
+      summary: Bulk import group members (username/email/user_id)
+      responses:
+        '200': { description: OK }
+
+  /api/v1/groups/export:
+    get:
+      tags: [groups]
+      summary: Export groups as CSV
+      responses:
+        '200': { description: OK }
+
+  /api/v1/groups/{id}/members/export:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [groups]
+      summary: Export a group roster as CSV
+      responses:
+        '200': { description: OK }
+
+  /api/v1/platforms/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [platforms]
+      summary: Get one platform
+      responses:
+        '200': { description: OK }
+    patch:
+      tags: [platforms]
+      summary: Rename a platform (global administrator)
+      description: Display name only — the code, OIDC client and permission prefixes never change.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string }
+      responses:
+        '200': { description: Platform }
+        '422': { description: Name is empty }
+
+  /api/v1/platforms/{id}/owners:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [platforms]
+      summary: List platform owners
+      responses:
+        '200': { description: OK }
+    post:
+      tags: [platforms]
+      summary: Add a platform owner
+      responses:
+        '200': { description: OK }
+
+  /api/v1/platforms/{id}/owners/{userId}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+      - { name: userId, in: path, required: true, schema: { type: string } }
+    delete:
+      tags: [platforms]
+      summary: Remove a platform owner (last owner protected)
+      responses:
+        '204': { description: Done }
+
+  /api/v1/platforms/{id}/resources:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [platforms]
+      summary: List platform resources
+      responses:
+        '200': { description: OK }
+    post:
+      tags: [platforms]
+      summary: Create a platform resource
+      responses:
+        '201': { description: OK }
+
+  /api/v1/roles/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [platforms]
+      summary: Get one role
+      responses:
+        '200': { description: OK }
+
+  /api/v1/audit-logs/export:
+    get:
+      tags: [audit]
+      summary: Export audit events as CSV
+      responses:
+        '200': { description: OK }
+
+  /api/v1/webhook-events:
+    get:
+      tags: [webhooks]
+      summary: Supported webhook event types
+      responses:
+        '200': { description: 'items[] of event names' }
+  /api/v1/webhooks:
+    get:
+      tags: [webhooks]
+      summary: List webhook subscriptions
+      parameters:
+        - { name: platform_id, in: query, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Webhooks (secrets never returned) }
+    post:
+      tags: [webhooks]
+      summary: Create a subscription (returns the signing secret once)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [url]
+              properties:
+                platform_id: { type: string, format: uuid }
+                url: { type: string, example: https://platform.example/hooks/iam }
+                description: { type: string }
+                events:
+                  type: array
+                  items: { type: string }
+                  description: 留空表示订阅全部事件
+                max_retries: { type: integer, default: 5 }
+                secret: { type: string, description: 可选，默认随机生成 }
+      responses:
+        '201': { description: '{webhook, secret}' }
+        '422': { description: Invalid URL or unknown event }
+  /api/v1/webhooks/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [webhooks]
+      summary: Get one subscription
+      responses:
+        '200': { description: Webhook }
+    patch:
+      tags: [webhooks]
+      summary: Update url/events/enabled/max_retries/description
+      responses:
+        '200': { description: Webhook }
+    delete:
+      tags: [webhooks]
+      summary: Delete a subscription and its delivery history
+      responses:
+        '204': { description: Deleted }
+  /api/v1/webhooks/{id}/rotate-secret:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [webhooks]
+      summary: Rotate the signing secret (returns the new secret once)
+      responses:
+        '200': { description: '{id, secret}' }
+  /api/v1/webhooks/{id}/test:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [webhooks]
+      summary: Send a synchronous WEBHOOK_TEST delivery
+      responses:
+        '200': { description: '{ok, status, duration_ms, error?}' }
+  /api/v1/webhooks/{id}/deliveries:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [webhooks]
+      summary: Delivery history
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [pending, delivered, failed] } }
+        - { name: limit, in: query, schema: { type: integer, default: 50 } }
+      responses:
+        '200': { description: Deliveries }
+  /api/v1/platform-admin/{platformId}/webhooks:
+    parameters: [ { $ref: '#/components/parameters/PlatformId' } ]
+    get:
+      tags: [webhooks]
+      summary: Platform subscriptions
+      responses:
+        '200': { description: Webhooks }
+    post:
+      tags: [webhooks]
+      summary: Create a subscription for this platform (platform_id is forced)
+      responses:
+        '201': { description: '{webhook, secret}' }
+  /api/v1/platform-admin/{platformId}/webhooks/{webhookId}:
+    parameters:
+      - { $ref: '#/components/parameters/PlatformId' }
+      - { $ref: '#/components/parameters/WebhookId' }
+    get:
+      tags: [webhooks]
+      summary: Get a platform subscription
+      responses:
+        '200': { description: Webhook }
+    patch:
+      tags: [webhooks]
+      summary: Update a platform subscription
+      responses:
+        '200': { description: Webhook }
+    delete:
+      tags: [webhooks]
+      summary: Delete a platform subscription
+      responses:
+        '204': { description: Deleted }
+  /api/v1/platform-admin/{platformId}/webhooks/{webhookId}/rotate-secret:
+    parameters:
+      - { $ref: '#/components/parameters/PlatformId' }
+      - { $ref: '#/components/parameters/WebhookId' }
+    post:
+      tags: [webhooks]
+      summary: Rotate a platform subscription secret
+      responses:
+        '200': { description: '{id, secret}' }
+  /api/v1/platform-admin/{platformId}/webhooks/{webhookId}/test:
+    parameters:
+      - { $ref: '#/components/parameters/PlatformId' }
+      - { $ref: '#/components/parameters/WebhookId' }
+    post:
+      tags: [webhooks]
+      summary: Test a platform subscription
+      responses:
+        '200': { description: '{ok, status, duration_ms}' }
+  /api/v1/platform-admin/{platformId}/webhooks/{webhookId}/deliveries:
+    parameters:
+      - { $ref: '#/components/parameters/PlatformId' }
+      - { $ref: '#/components/parameters/WebhookId' }
+    get:
+      tags: [webhooks]
+      summary: Platform delivery history
+      responses:
+        '200': { description: Deliveries }
+
+  /api/v1/platform-admin/{platformId}/notify-providers:
+    parameters: [ { $ref: '#/components/parameters/PlatformId' } ]
+    get:
+      tags: [notifications]
+      summary: List this platform's SMTP providers
+      responses:
+        '200': { description: Providers with password_set }
+    post:
+      tags: [notifications]
+      summary: Create an SMTP provider for this platform (platform_id is forced)
+      responses:
+        '201': { description: Provider }
+  /api/v1/platform-admin/{platformId}/notify-providers/{id}:
+    parameters:
+      - { $ref: '#/components/parameters/PlatformId' }
+      - { $ref: '#/components/parameters/Id' }
+    get:
+      tags: [notifications]
+      summary: Get a provider (own platform, or a global one read-only)
+      responses:
+        '200': { description: Provider }
+        '404': { description: Provider belongs to another platform }
+    patch:
+      tags: [notifications]
+      summary: Update an own-platform provider (global providers are 403)
+      responses:
+        '200': { description: Provider }
+        '403': { description: Global provider is read-only here }
+        '404': { description: Provider belongs to another platform }
+    delete:
+      tags: [notifications]
+      summary: Delete an own-platform provider (global providers are 403)
+      responses:
+        '204': { description: Deleted }
+        '403': { description: Global provider is read-only here }
+        '404': { description: Provider belongs to another platform }
+  /api/v1/platform-admin/{platformId}/notify-providers/{id}/test:
+    parameters:
+      - { $ref: '#/components/parameters/PlatformId' }
+      - { $ref: '#/components/parameters/Id' }
+    post:
+      tags: [notifications]
+      summary: Send a test email through an own-platform provider (errors classified)
+      responses:
+        '200': { description: '{ok, error?, duration_ms}; error is a code such as auth_failed or dial_failed' }
+        '403': { description: Global provider is read-only here }
+        '404': { description: Provider belongs to another platform }
+
+  /api/v1/webhooks/{id}/deliveries/{deliveryId}/retry:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+      - { $ref: '#/components/parameters/DeliveryId' }
+    post:
+      tags: [webhooks]
+      summary: Re-queue a delivery (typically a failed one)
+      responses:
+        '200': { description: '{id, status: pending}' }
+        '404': { description: Delivery not found for this webhook }
+  /api/v1/platform-admin/{platformId}/webhooks/{webhookId}/deliveries/{deliveryId}/retry:
+    parameters:
+      - { $ref: '#/components/parameters/PlatformId' }
+      - { $ref: '#/components/parameters/WebhookId' }
+      - { $ref: '#/components/parameters/DeliveryId' }
+    post:
+      tags: [webhooks]
+      summary: Platform admin re-queues a delivery
+      responses:
+        '200': { description: '{id, status: pending}' }
+
+  /api/v1/users/{id}/memberships:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [users]
+      summary: Platforms and roles an account holds (global administrator)
+      responses:
+        '200': { description: 'user_id + items[{platform_id, platform_code, platform_name, role_id, role_code, role_name, scope_type}]' }
+        '404': { description: User not found }
+
+  /api/v1/users/{id}/sessions:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [sessions]
+      summary: Active Keycloak sessions of a user
+      responses:
+        '200': { description: 'user_id, username, realm, items[], total' }
+        '501': { description: Session management not configured }
+  /api/v1/users/{id}/linked-identities:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [sessions]
+      summary: External accounts (GitHub) linked to a user
+      responses:
+        '200': { description: 'items[{provider,username,subject,profile_url,avatar_url}], providers{github:{available}}' }
+        '501': { description: Keycloak admin client not configured }
+  /api/v1/users/{id}/logout:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [sessions]
+      summary: Terminate all sessions of a user (audited)
+      responses:
+        '200': { description: '{user_id, logged_out_sessions}' }
+  /api/v1/users/{id}/sessions/{sessionId}:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+      - { $ref: '#/components/parameters/SessionId' }
+    delete:
+      tags: [sessions]
+      summary: Terminate one session of a user
+      responses:
+        '204': { description: Terminated }
+        '404': { description: Session not found for this user }
+  /api/v1/me/linked-identities:
+    get:
+      tags: [onboarding]
+      summary: External accounts linked to me
+      responses:
+        '200': { description: 'items[{provider,username,subject,profile_url,avatar_url}], providers{github:{available}}' }
+        '501': { description: Keycloak admin client not configured }
+  /api/v1/me/linked-identities/{provider}/unlink:
+    parameters:
+      - name: provider
+        in: path
+        required: true
+        schema: { type: string }
+    post:
+      tags: [onboarding]
+      summary: Unlink one external account from me (audited)
+      responses:
+        '204': { description: Unlinked }
+        '404': { description: Provider not linkable here, or not linked }
+        '501': { description: Keycloak admin client not configured }
+  /api/v1/me/applications:
+    get:
+      tags: [onboarding]
+      summary: Web apps I signed into (from my Keycloak sessions)
+      description: 按客户端聚合：最近访问时间、会话数、来源 IP。平台客户端 `<code>-web` 会解析成平台显示名。
+      responses:
+        '200': { description: 'items[{client_id, name, platform, last_access, sessions, ips}]' }
+        '501': { description: Keycloak admin client not configured }
+  /api/v1/me/applications/{clientId}:
+    parameters:
+      - name: clientId
+        in: path
+        required: true
+        schema: { type: string }
+    delete:
+      tags: [onboarding]
+      summary: Sign out of one application
+      description: 结束所有包含该客户端的会话，并返回结束了几条。
+      responses:
+        '200': { description: '{client_id, signed_out}' }
+        '501': { description: Keycloak admin client not configured }
+
+  /api/v1/me/activity:
+    get:
+      tags: [onboarding]
+      summary: Recent audit entries about me
+      description: 我做过的动作（actor）以及记在我账号上的事件（subject），最多 20 条。
+      responses:
+        '200': { description: Audit entries }
+
+  /api/v1/me/sessions:
+    get:
+      tags: [sessions]
+      summary: My active sessions
+      responses:
+        '200': { description: 'items[], total' }
+  /api/v1/me/logout-all:
+    post:
+      tags: [sessions]
+      summary: Terminate all my sessions
+      responses:
+        '200': { description: '{logged_out_sessions}' }
+  /api/v1/me/sessions/{sessionId}:
+    parameters: [ { $ref: '#/components/parameters/SessionId' } ]
+    delete:
+      tags: [sessions]
+      summary: Terminate one of my sessions
+      responses:
+        '204': { description: Terminated }
+
+  /api/v1/reports/access-review:
+    get:
+      tags: [reports]
+      summary: Quarterly access review report (all platforms or one)
+      parameters:
+        - { name: platform_id, in: query, schema: { type: string, format: uuid } }
+        - { name: include_disabled, in: query, schema: { type: boolean, default: false } }
+        - { name: format, in: query, schema: { type: string, enum: [json, csv], default: json } }
+      responses:
+        '200': { description: 'JSON: {items,total,generated_at} · CSV: access-review-*.csv' }
+  /api/v1/platform-admin/{platformId}/reports/access-review:
+    parameters: [ { $ref: '#/components/parameters/PlatformId' } ]
+    get:
+      tags: [reports]
+      summary: Access review report for one platform
+      parameters:
+        - { name: format, in: query, schema: { type: string, enum: [json, csv], default: json } }
+      responses:
+        '200': { description: Report }
+  /api/v1/notify-providers:
+    get:
+      tags: [notifications]
+      summary: List notification providers (passwords never returned)
+      parameters:
+        - { name: platform_id, in: query, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Providers with password_set }
+    post:
+      tags: [notifications]
+      summary: Create an SMTP provider (platform scoped or global)
+      responses:
+        '201': { description: Provider }
+  /api/v1/notify-providers/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [notifications]
+      summary: Get a provider
+      responses:
+        '200': { description: Provider }
+    patch:
+      tags: [notifications]
+      summary: Update url/config/enabled (empty password keeps the existing one)
+      responses:
+        '200': { description: Provider }
+    delete:
+      tags: [notifications]
+      summary: Delete a provider
+      responses:
+        '204': { description: Deleted }
+  /api/v1/notify-providers/{id}/test:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [notifications]
+      summary: Send a test email through the provider
+      responses:
+        '200': { description: '{ok, error?, duration_ms}' }
+  /api/v1/scim/v2/ServiceProviderConfig:
+    get:
+      tags: [scim]
+      summary: SCIM service provider configuration
+      responses:
+        '200': { description: SCIM ServiceProviderConfig }
+  /api/v1/scim/v2/ResourceTypes:
+    get:
+      tags: [scim]
+      summary: SCIM resource types
+      responses:
+        '200': { description: SCIM ResourceTypes }
+  /api/v1/scim/v2/Schemas:
+    get:
+      tags: [scim]
+      summary: SCIM schemas
+      responses:
+        '200': { description: SCIM Schemas }
+  /api/v1/scim/v2/Users:
+    get:
+      tags: [scim]
+      summary: List users (startIndex/count/filter=userName eq "x")
+      responses:
+        '200': { description: SCIM ListResponse }
+    post:
+      tags: [scim]
+      summary: Create a user
+      responses:
+        '201': { description: SCIM User }
+  /api/v1/scim/v2/Users/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [scim]
+      summary: Get a SCIM user
+      responses:
+        '200': { description: SCIM User }
+    patch:
+      tags: [scim]
+      summary: Patch a SCIM user (replace active/displayName, add/remove members not applicable)
+      responses:
+        '200': { description: SCIM User }
+    delete:
+      tags: [scim]
+      summary: Deactivate a SCIM user
+      responses:
+        '204': { description: Deactivated }
+  /api/v1/scim/v2/Groups:
+    get:
+      tags: [scim]
+      summary: List groups (startIndex/count/filter=displayName eq "x")
+      responses:
+        '200': { description: SCIM ListResponse }
+    post:
+      tags: [scim]
+      summary: Create a group
+      responses:
+        '201': { description: SCIM Group }
+  /api/v1/scim/v2/Groups/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [scim]
+      summary: Get a SCIM group
+      responses:
+        '200': { description: SCIM Group }
+    patch:
+      tags: [scim]
+      summary: Patch a SCIM group (add/remove members)
+      responses:
+        '200': { description: SCIM Group }
+    delete:
+      tags: [scim]
+      summary: Disable a SCIM group
+      responses:
+        '204': { description: Disabled }
+
+  /api/v1/platform-admin/{platformId}/join-codes:
+    parameters: [ { $ref: '#/components/parameters/PlatformId' } ]
+    get:
+      tags: [onboarding]
+      summary: List self-service join codes of this platform
+      responses:
+        '200': { description: Join codes }
+    post:
+      tags: [onboarding]
+      summary: Create a join code (activation channel)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string }
+                code: { type: string, minLength: 12, maxLength: 64, description: '可选，12-64 位大写字母/数字/短横线；省略则随机生成 128-bit 码' }
+                default_role_ids:
+                  type: array
+                  items: { type: string, format: uuid }
+                group_ids:
+                  type: array
+                  items: { type: string, format: uuid }
+                max_uses: { type: integer, default: 0, description: 0 = 不限 }
+                require_approval: { type: boolean, default: true }
+                expires_in_hours: { type: integer }
+      responses:
+        '201': { description: '{join_code, hint}' }
+  /api/v1/platform-admin/{platformId}/join-codes/{joinCodeId}/disable:
+    parameters:
+      - { $ref: '#/components/parameters/PlatformId' }
+      - { $ref: '#/components/parameters/JoinCodeId' }
+    post:
+      tags: [onboarding]
+      summary: Disable a join code
+      responses:
+        '204': { description: Disabled }
+  /api/v1/platform-admin/{platformId}/join-registrations:
+    parameters: [ { $ref: '#/components/parameters/PlatformId' } ]
+    get:
+      tags: [onboarding]
+      summary: People who used a join code
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [pending, activated, rejected] } }
+      responses:
+        '200': { description: Registrations }
+  /api/v1/platform-admin/{platformId}/join-registrations/{registrationId}/approve:
+    parameters:
+      - { $ref: '#/components/parameters/PlatformId' }
+      - { $ref: '#/components/parameters/RegistrationId' }
+    post:
+      tags: [onboarding]
+      summary: Approve a registration (grants defaults, activates the account)
+      responses:
+        '200': { description: Registration }
+        '409': { description: 'Not pending, or the person has not signed in yet' }
+  /api/v1/platform-admin/{platformId}/join-registrations/{registrationId}/reject:
+    parameters:
+      - { $ref: '#/components/parameters/PlatformId' }
+      - { $ref: '#/components/parameters/RegistrationId' }
+    post:
+      tags: [onboarding]
+      summary: Reject a registration (queues a rejection email)
+      responses:
+        '200': { description: 'delivery=queued|suppressed|failed, email_job_id' }
+  /api/v1/public/registration-info:
+    get:
+      tags: [onboarding]
+      summary: Public self-registration policy (anonymous)
+      description: >-
+        Lets the login portal render the registration view without credentials:
+        whether self-registration is open, the allowed email domains, whether a
+        staff number is required, and the Keycloak registration/login URLs.
+      security: []
+      responses:
+        '200':
+          description: >-
+            mode, registration_enabled, allowed_email_domains, require_employee_id,
+            registration_url, login_url, issuer
+  /api/v1/public/integration:
+    get:
+      tags: [onboarding]
+      summary: Machine-readable platform integration contract (anonymous)
+      description: >-
+        Public, secret-free description of how a platform integrates with IAM:
+        modes (authorization only / OIDC SSO / directory), OIDC endpoints,
+        authorization-check request and response shapes, username and activation
+        rules, onboarding inputs and the acceptance checklist.
+      security: []
+      responses:
+        '200':
+          description: version, modes, oidc, endpoints, rules, onboarding
+  /api/v1/public/integration.md:
+    get:
+      tags: [onboarding]
+      summary: The same integration contract rendered as Markdown (anonymous)
+      security: []
+      responses:
+        '200':
+          description: text/markdown document for humans and LLMs
+          content:
+            text/markdown:
+              schema: { type: string }
+  /api/v1/public/join-codes/{code}:
+    get:
+      tags: [onboarding]
+      summary: Public info for a join code (anonymous)
+      security: []
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: 'valid, platform, require_approval, remaining_uses, registration_url' }
+        '404': { description: Unknown, disabled, expired or exhausted code (indistinguishable) }
+  /api/v1/public/join-codes/{code}/registrations:
+    post:
+      tags: [onboarding]
+      summary: Register an email against a join code (anonymous)
+      security: []
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, format: email }
+                display_name: { type: string }
+      responses:
+        '201': { description: '{registration, next, message, registration_url, login_url}' }
+        '404': { description: Unknown, disabled, expired or exhausted code (indistinguishable) }
+
+  /api/v1/group-sources:
+    get:
+      tags: [groups]
+      summary: Groups usable as inclusion sources (global + public)
+      responses:
+        '200': { description: 'groups with member_count' }
+  /api/v1/group-sources/{sourceGroupId}/members:
+    parameters: [ { name: sourceGroupId, in: path, required: true, schema: { type: string, format: uuid } } ]
+    get:
+      tags: [groups]
+      summary: Read-only effective members of a visible source group
+      responses:
+        '200': { description: 'group members' }
+  /api/v1/groups/member-filter/preview:
+    post:
+      tags: [groups]
+      summary: Preview people matched by an advanced member filter
+      responses:
+        '200': { description: 'users page' }
+  /api/v1/groups/{id}/members/filter:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [groups]
+      summary: Add every person matched by a member filter
+      responses:
+        '200': { description: '{added}' }
+  /api/v1/groups/{id}/inclusions:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [groups]
+      summary: Groups included by this group
+      responses:
+        '200': { description: 'items[]' }
+    post:
+      tags: [groups]
+      summary: Include a source group (LIVE or FROZEN)
+      responses:
+        '201': { description: inclusion }
+  /api/v1/groups/{id}/inclusions/{inclusionId}/{action}:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+      - { name: inclusionId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: action, in: path, required: true, schema: { type: string, enum: [freeze, resume] } }
+    post:
+      tags: [groups]
+      summary: Freeze or resume an inclusion
+      responses:
+        '200': { description: inclusion state }
+  /api/v1/groups/{id}/inclusions/{inclusionId}:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+      - { name: inclusionId, in: path, required: true, schema: { type: string, format: uuid } }
+    delete:
+      tags: [groups]
+      summary: Remove an inclusion and its snapshot members
+      responses:
+        '204': { description: removed }
+  /api/v1/platform-admin/{platformId}/group-sources:
+    parameters: [ { $ref: '#/components/parameters/PlatformId' } ]
+    get:
+      tags: [groups]
+      summary: Sources available to a platform administrator
+      responses:
+        '200': { description: 'global + public groups' }
+  /api/v1/platform-admin/{platformId}/group-sources/{sourceGroupId}/members:
+    parameters:
+      - { $ref: '#/components/parameters/PlatformId' }
+      - { name: sourceGroupId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [groups]
+      summary: Read-only source members
+      responses:
+        '200': { description: 'group members' }
+  /api/v1/platform-admin/{platformId}/groups/member-filter/preview:
+    parameters: [ { $ref: '#/components/parameters/PlatformId' } ]
+    post:
+      tags: [groups]
+      summary: Preview filtered people in this platform
+      description: >-
+        Platform scoped: the rule must select something and may only reference
+        this platform, a public group, or a group this platform already uses.
+      responses:
+        '200': { description: 'users page' }
+        '403': { description: rule references another platform or an invisible group }
+        '422': { description: rule is invalid or matches the whole directory }
+  /api/v1/platform-admin/{platformId}/groups/{groupId}/members/filter:
+    parameters:
+      - { $ref: '#/components/parameters/PlatformId' }
+      - { name: groupId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [groups]
+      summary: Add filtered people to a group
+      description: Same platform-scoping rules as the preview endpoint.
+      responses:
+        '200': { description: '{added}' }
+        '403': { description: rule references another platform or an invisible group }
+        '422': { description: rule is invalid or matches the whole directory }
+  /api/v1/platform-admin/{platformId}/groups/{groupId}/inclusions:
+    parameters:
+      - { $ref: '#/components/parameters/PlatformId' }
+      - { name: groupId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [groups]
+      summary: Inclusions of a platform group
+      responses:
+        '200': { description: 'items[]' }
+    post:
+      tags: [groups]
+      summary: Include a source in a platform group
+      description: >-
+        The source must be a public group, or a GLOBAL group this platform
+        already references. An IAM administrator can wire in a private group.
+      responses:
+        '201': { description: inclusion }
+        '403': { description: source group is not visible to this platform }
+  /api/v1/platform-admin/{platformId}/groups/{groupId}/inclusions/{inclusionId}/{action}:
+    parameters:
+      - { $ref: '#/components/parameters/PlatformId' }
+      - { name: groupId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: inclusionId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: action, in: path, required: true, schema: { type: string, enum: [freeze, resume] } }
+    post:
+      tags: [groups]
+      summary: Freeze or resume an inclusion
+      responses:
+        '200': { description: inclusion state }
+  /api/v1/platform-admin/{platformId}/groups/{groupId}/inclusions/{inclusionId}:
+    parameters:
+      - { $ref: '#/components/parameters/PlatformId' }
+      - { name: groupId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: inclusionId, in: path, required: true, schema: { type: string, format: uuid } }
+    delete:
+      tags: [groups]
+      summary: Remove an inclusion
+      responses:
+        '204': { description: removed }
+
+  /api/v1/github/connect:
+    post:
+      tags: [github]
+      summary: Start the GitHub OAuth round-trip (returns an authorize URL)
+      description: 'return_to must be IAM''s own origin, a GITHUB_RETURN_ORIGINS entry, or an origin already registered on the caller platform''s OIDC client (web_origins / callback origins).'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                return_to: { type: string, description: 'Where the browser returns after Connect (defaults to the IAM account page)' }
+      responses:
+        '200':
+          description: Authorize URL
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  authorize_url: { type: string }
+  /api/v1/github/callback:
+    get:
+      tags: [github]
+      summary: GitHub OAuth callback (public; validated by signed single-use state)
+      responses:
+        '302':
+          description: Redirect back to return_to
+  /api/v1/github/connection:
+    get:
+      tags: [github]
+      summary: GitHub connection and starring capability for the caller
+      responses:
+        '200':
+          description: Connection state
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GitHubConnection' }
+  /api/v1/github/disconnect:
+    post:
+      tags: [github]
+      summary: Remove the stored GitHub token and federated identity
+      responses:
+        '204': { description: Disconnected }
+  /api/v1/github/starred:
+    get:
+      tags: [github]
+      summary: Whether the caller has starred a repository
+      parameters:
+        - { name: repo, in: query, required: true, schema: { type: string }, description: owner/name }
+      responses:
+        '200':
+          description: Star state
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { starred: { type: boolean } }
+  /api/v1/github/starred/{owner}/{repo}:
+    parameters:
+      - { name: owner, in: path, required: true, schema: { type: string } }
+      - { name: repo, in: path, required: true, schema: { type: string } }
+    put:
+      tags: [github]
+      summary: Star a repository as the caller
+      description: >-
+        Blocked repositories are refused with 403 repo_blocked. Each user has a
+        daily star budget (GITHUB_STAR_DAILY_CAP, 0 disables); exceeding it
+        returns 429 star_quota_exceeded with limit/used/retry_after_seconds.
+      responses:
+        '200': { description: Starred }
+        '403': { description: repo_blocked or repo_not_allowed }
+        '429': { description: star_quota_exceeded }
+    delete:
+      tags: [github]
+      summary: Unstar a repository as the caller
+      description: Removing a star is always allowed, even for a blocked repository.
+      responses:
+        '200': { description: Unstarred }
+  /api/v1/github/repos:
+    get:
+      tags: [github]
+      summary: List the repository policy rows (administrators)
+      responses:
+        '200':
+          description: Allow-list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/GitHubRepo' }
+                  allow_any: { type: boolean }
+                  daily_cap: { type: integer }
+    post:
+      tags: [github]
+      summary: Add a repository policy row (administrators)
+      description: kind=allow is only enforced in strict mode; kind=block always denies starring.
+      responses:
+        '201': { description: Added }
+  /api/v1/github/repos/{owner}/{name}:
+    parameters:
+      - { name: owner, in: path, required: true, schema: { type: string } }
+      - { name: name, in: path, required: true, schema: { type: string } }
+    delete:
+      tags: [github]
+      summary: Remove a repository from the allow-list (administrators)
+      responses:
+        '204': { description: Removed }
+
+  /api/v1/groups/{id}/member-filter/impact:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [groups]
+      summary: How a rule would change an existing group's membership
+      responses:
+        '200':
+          description: Impact counts
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { added: { type: integer }, removed: { type: integer } }
+
+  /api/v1/platform-admin/{platformId}/groups/{groupId}/member-filter/impact:
+    parameters:
+      - { $ref: '#/components/parameters/PlatformId' }
+      - { $ref: '#/components/parameters/GroupId' }
+    post:
+      tags: [groups]
+      summary: How a rule would change a platform group's membership
+      description: Same platform-scoping rules as the preview endpoint.
+      responses:
+        '200': { description: Impact counts }
+        '403': { description: rule references another platform or an invisible group }
+        '422': { description: rule is invalid or matches the whole directory }
+
+  /api/v1/group-filter-templates:
+    get:
+      tags: [groups]
+      summary: List reusable smart-group rule templates
+      responses:
+        '200':
+          description: Templates
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/FilterTemplate' }
+    post:
+      tags: [groups]
+      summary: Create or replace a rule template (administrators)
+      responses:
+        '201': { description: Created }
+  /api/v1/group-filter-templates/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    patch:
+      tags: [groups]
+      summary: Rename a rule template (administrators)
+      responses:
+        '204': { description: Renamed }
+    delete:
+      tags: [groups]
+      summary: Delete a rule template (administrators)
+      responses:
+        '204': { description: Deleted }
+
+  /api/v1/platform-admin/{platformId}/filter-templates:
+    parameters: [ { $ref: '#/components/parameters/PlatformId' } ]
+    get:
+      tags: [groups]
+      summary: List global and platform rule templates
+      responses:
+        '200': { description: Templates }
+    post:
+      tags: [groups]
+      summary: Save a platform-private rule template
+      responses:
+        '201': { description: Created }
+  /api/v1/platform-admin/{platformId}/filter-templates/{id}:
+    parameters:
+      - { $ref: '#/components/parameters/PlatformId' }
+      - { $ref: '#/components/parameters/Id' }
+    patch:
+      tags: [groups]
+      summary: Rename a platform-private rule template
+      responses:
+        '204': { description: Renamed }
+    delete:
+      tags: [groups]
+      summary: Delete a platform-private rule template
+      responses:
+        '204': { description: Deleted }
+
+  /api/v1/groups/{id}/member-filter/diff:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [groups]
+      summary: People a rule would add or drop for an existing group
+      responses:
+        '200': { description: Diff }
+  /api/v1/platform-admin/{platformId}/groups/{groupId}/member-filter/diff:
+    parameters:
+      - { $ref: '#/components/parameters/PlatformId' }
+      - { $ref: '#/components/parameters/GroupId' }
+    post:
+      tags: [groups]
+      summary: People a rule would add or drop for a platform group
+      description: Same platform-scoping rules as the preview endpoint.
+      responses:
+        '200': { description: Diff }
+        '403': { description: rule references another platform or an invisible group }
+        '422': { description: rule is invalid or matches the whole directory }
+
+  /api/v1/public/vitals:
+    post:
+      tags: [meta]
+      summary: Report a browser Web Vitals sample (public, best effort)
+      responses:
+        '204': { description: Recorded }
+
+  /api/v1/public/status:
+    get:
+      tags: [meta]
+      summary: Machine-readable health of IAM dependencies
+      responses:
+        '200': { description: Status }
+
+  /api/v1/public/csp-report:
+    post:
+      tags: [meta]
+      summary: Collect CSP Report-Only violations (public, best effort)
+      responses:
+        '204': { description: Accepted }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    PlatformId:
+      name: platformId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    UserId:
+      name: userId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    RoleId:
+      name: roleId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    GroupId:
+      name: groupId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    InvitationId:
+      name: invitationId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    JoinCodeId:
+      name: joinCodeId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    RegistrationId:
+      name: registrationId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    SessionId:
+      name: sessionId
+      in: path
+      required: true
+      schema: { type: string }
+    DeliveryId:
+      name: deliveryId
+      in: path
+      required: true
+      schema: { type: integer, format: int64 }
+    WebhookId:
+      name: webhookId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    OrgId:
+      name: orgId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    BindingId:
+      name: bindingId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+  schemas:
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code: { type: string }
+            message: { type: string }
+    CheckRequest:
+      type: object
+      required: [platform, action]
+      description: |
+        身份二选一：`user_id`，或 `issuer` + `subject`（IAM 会在服务端解析成 user_id）。
+        两者都给时以 user_id 为准。
+      properties:
+        user_id: { type: string, format: uuid }
+        issuer: { type: string, example: https://iam.example.com/auth/realms/main }
+        subject: { type: string, example: 6f1c2f7a-… }
+        platform: { type: string, example: teaching }
+        action: { type: string, example: course.view }
+        resource:
+          type: object
+          properties:
+            type: { type: string, example: course }
+            id: { type: string, example: course-101 }
+        context:
+          type: object
+          additionalProperties: true
+    CheckBatchRequest:
+      type: object
+      required: [checks]
+      properties:
+        checks:
+          type: array
+          maxItems: 100
+          items: { $ref: '#/components/schemas/CheckRequest' }
+    PermissionSource:
+      type: object
+      properties:
+        type: { type: string, enum: [USER, GROUP] }
+        binding_id: { type: string, format: uuid }
+        group_id: { type: string, format: uuid }
+        group_name: { type: string }
+        role_code: { type: string }
+        role_name: { type: string }
+        scope_type: { type: string }
+        scope_id: { type: string, format: uuid }
+    Decision:
+      type: object
+      properties:
+        allowed: { type: boolean }
+        decision_id: { type: string, format: uuid }
+        user_id: { type: string, format: uuid }
+        platform: { type: string }
+        resource_type: { type: string }
+        resource_id: { type: string }
+        action: { type: string }
+        reason: { type: string }
+        policy_version: { type: integer }
+        sources:
+          type: array
+          items: { $ref: '#/components/schemas/PermissionSource' }
+    User:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        username: { type: string }
+        display_name: { type: string }
+        email: { type: string }
+        employee_id: { type: string, description: 工号（Keycloak user profile 的 employeeId） }
+        status: { type: string, enum: [active, pending, disabled] }
+        email_verified: { type: boolean }
+        last_login_at: { type: string, format: date-time }
+        created_at: { type: string, format: date-time }
+    APIToken:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        user_id: { type: string, format: uuid }
+        name: { type: string }
+        prefix: { type: string, description: '如 iam_pat_AbCdEf，便于识别' }
+        platform_ids: { type: array, items: { type: string, format: uuid } }
+        platform_names: { type: array, items: { type: string } }
+        scopes:
+          type: array
+          items: { type: string }
+          description: '细粒度权限，如 profile:read / admin:write；"*" 表示与所有者同等（旧令牌）'
+        created_at: { type: string, format: date-time }
+        last_used_at: { type: string, format: date-time, nullable: true }
+        expires_at: { type: string, format: date-time, nullable: true }
+
+    PlatformRequest:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        reason: { type: string }
+        redirect_uris: { type: array, items: { type: string } }
+        post_logout_uris: { type: array, items: { type: string } }
+        applicant_user_id: { type: string, format: uuid }
+        applicant_username: { type: string }
+        applicant_display_name: { type: string }
+        status: { type: string, enum: [pending, approved, rejected] }
+        reviewer_user_id: { type: string, format: uuid, nullable: true }
+        review_note: { type: string }
+        platform_id: { type: string, format: uuid, nullable: true }
+        oidc_client_id: { type: string }
+        oidc_client_secret: { type: string, description: 批准后生成，只有申请人和全局管理员能看到 }
+        created_at: { type: string, format: date-time }
+        decided_at: { type: string, format: date-time, nullable: true }
+    Platform:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        status: { type: string }
+    Role:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        platform_id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        description: { type: string }
+        status: { type: string }
+    Permission:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        platform_id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        resource_type: { type: string }
+        action: { type: string }
+    Group:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        group_type: { type: string, enum: [GLOBAL, PLATFORM] }
+        platform_id: { type: string, format: uuid, nullable: true }
+        description: { type: string }
+        status: { type: string }
+        is_public: { type: boolean }
+        member_filter: { $ref: '#/components/schemas/MemberFilter' }
+        member_count: { type: integer }
+    GitHubConnection:
+      type: object
+      properties:
+        configured: { type: boolean }
+        connected: { type: boolean }
+        login: { type: string }
+        avatar_url: { type: string }
+        profile_url: { type: string }
+        scopes: { type: string }
+        can_star: { type: boolean }
+        star_quota:
+          type: object
+          properties:
+            limit: { type: integer }
+            used: { type: integer }
+            remaining: { type: integer }
+        needs_reconnect: { type: boolean }
+        legacy_connected: { type: boolean }
+        legacy_login: { type: string }
+    GitHubRepo:
+      type: object
+      properties:
+        owner: { type: string }
+        name: { type: string }
+        kind: { type: string, enum: [allow, block] }
+        created_by: { type: string }
+        created_at: { type: string, format: date-time }
+    FilterTemplate:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        member_filter: { $ref: '#/components/schemas/MemberFilter' }
+        platform_id: { type: string, format: uuid, nullable: true }
+        created_by: { type: string }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    MemberFilter:
+      description: |
+        Live membership rule for a smart group. Either a nested rule tree
+        (combinator/rules, leaves are field/operator/value, optional `not`) or a
+        legacy flat filter (implicit AND) for backward compatibility.
+      oneOf:
+        - $ref: '#/components/schemas/FilterGroup'
+        - $ref: '#/components/schemas/LegacyMemberFilter'
+    FilterGroup:
+      type: object
+      properties:
+        combinator: { type: string, enum: [and, or] }
+        not: { type: boolean }
+        rules:
+          type: array
+          items:
+            oneOf:
+              - $ref: '#/components/schemas/FilterGroup'
+              - $ref: '#/components/schemas/FilterRule'
+    FilterRule:
+      type: object
+      required: [field, operator]
+      properties:
+        field:
+          type: string
+          enum: [username, display_name, email, employee_id, status, created_at, in_group, in_platform, has_role]
+        operator: { type: string }
+        value: {}
+    LegacyMemberFilter:
+      type: object
+      properties:
+        q: { type: string }
+        employee_id_prefix: { type: string }
+        employee_id_from: { type: string }
+        employee_id_to: { type: string }
+        source_group_id: { type: string, format: uuid, nullable: true }
+        platform_id: { type: string, format: uuid, nullable: true }
+    GroupMember:
+      type: object
+      properties:
+        user_id: { type: string, format: uuid }
+        username: { type: string }
+        display_name: { type: string }
+        email: { type: string }
+        joined_at: { type: string, format: date-time }
+        expires_at: { type: string, format: date-time, nullable: true }
+        status: { type: string }
+    Scope:
+      type: object
+      required: [type]
+      properties:
+        type: { type: string, enum: [GLOBAL, PROJECT, RESOURCE] }
+        id: { type: string, format: uuid, nullable: true }
+    CreateBinding:
+      type: object
+      required: [group_id, platform_id, role_id, scope]
+      properties:
+        group_id: { type: string, format: uuid }
+        platform_id: { type: string, format: uuid }
+        role_id: { type: string, format: uuid }
+        scope: { $ref: '#/components/schemas/Scope' }
+        valid_from: { type: string, format: date-time }
+        valid_until: { type: string, format: date-time, nullable: true }
+    CreateUserBinding:
+      type: object
+      required: [user_id, platform_id, role_id, scope]
+      properties:
+        user_id: { type: string, format: uuid }
+        platform_id: { type: string, format: uuid }
+        role_id: { type: string, format: uuid }
+        scope: { $ref: '#/components/schemas/Scope' }
+        valid_from: { type: string, format: date-time }
+        valid_until: { type: string, format: date-time, nullable: true }
+    GroupRoleBinding:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        group_id: { type: string, format: uuid }
+        group_name: { type: string }
+        platform_id: { type: string, format: uuid }
+        platform_code: { type: string }
+        role_id: { type: string, format: uuid }
+        role_code: { type: string }
+        scope_type: { type: string }
+        scope_id: { type: string, format: uuid, nullable: true }
+        status: { type: string }
+        valid_from: { type: string, format: date-time }
+        valid_until: { type: string, format: date-time, nullable: true }
+    UserRoleBinding:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        user_id: { type: string, format: uuid }
+        username: { type: string }
+        platform_id: { type: string, format: uuid }
+        platform_code: { type: string }
+        role_id: { type: string, format: uuid }
+        role_code: { type: string }
+        scope_type: { type: string }
+        scope_id: { type: string, format: uuid, nullable: true }
+        status: { type: string }
+        valid_from: { type: string, format: date-time }
+        valid_until: { type: string, format: date-time, nullable: true }
+    EffectiveRole:
+      type: object
+      properties:
+        binding_id: { type: string, format: uuid }
+        source_type: { type: string, enum: [USER, GROUP] }
+        group_id: { type: string, format: uuid }
+        group_name: { type: string }
+        platform_code: { type: string }
+        role_code: { type: string }
+        role_name: { type: string }
+        scope_type: { type: string }
+        scope_id: { type: string, format: uuid }
+    EffectivePermission:
+      type: object
+      properties:
+        code: { type: string }
+        name: { type: string }
+        resource_type: { type: string }
+        action: { type: string }
+        sources:
+          type: array
+          items: { $ref: '#/components/schemas/PermissionSource' }
+    AuditLog:
+      type: object
+      properties:
+        id: { type: integer }
+        actor: { type: string }
+        action: { type: string }
+        subject_type: { type: string }
+        subject_id: { type: string, format: uuid }
+        detail: { type: object, additionalProperties: true }
+        created_at: { type: string, format: date-time }
+    OutboxEvent:
+      type: object
+      properties:
+        id: { type: integer }
+        event_id: { type: string, format: uuid }
+        event_type: { type: string }
+        aggregate_type: { type: string }
+        aggregate_id: { type: string, format: uuid }
+        status: { type: string, enum: [pending, processing, done, failed] }
+        attempts: { type: integer }
+        occurred_at: { type: string, format: date-time }

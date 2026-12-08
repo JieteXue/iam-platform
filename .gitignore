@@ -1,0 +1,69 @@
+# Go
+/bin/
+/tmp/
+*.test
+coverage.out
+
+# Node
+node_modules/
+dist/
+.vite/
+*.tsbuildinfo
+
+# Local env & secrets
+.env
+.env.local
+*.local
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+
+# Local database data
+/data/
+
+# Deployment bundles
+.deploy-stage/
+iam-deploy.tar.gz
+
+# Java SDK build output
+integrations/platform-sdk-java/out/
+integrations/platform-sdk-java/out-test/
+*.class
+
+# Playwright CLI scratch output
+.playwright-cli/
+
+# Go build output in the repo root (go build ./cmd/...)
+/iam-attr-sync
+/iam-maintenance
+/iam-openfga-model
+/iam-outbox
+/iam-profile-reconcile
+/iam-reconcile
+/iam-seed
+/iam-server
+/iam-sync
+/iam-webhook
+/iamctl
+
+# E2E credentials (see docs/testing.md)
+.env.e2e
+
+# Playwright output
+web/auth-portal/test-results/
+web/auth-portal/playwright-report/
+
+# local browser artifacts (screenshots of the admin console, never commit)
+.playwright-cli/
+
+# Python caches (scripts/)
+__pycache__/
+*.pyc
+
+# Local build/deploy artifacts (never tracked)
+/iam-deploy.tar.gz
+/iam-*
+/deploy-stage/
+.deploy-stage/

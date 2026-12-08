@@ -1,0 +1,936 @@
+@import 'tailwindcss';
+@import 'fumadocs-ui/css/neutral.css';
+@import 'tw-animate-css';
+@source "../node_modules/fumadocs-ui/dist";
+
+/* fumadocs-ui tokens tuned to the portal's Apple-dark glass palette */
+.dark {
+  --color-fd-background: #050506;
+  --color-fd-foreground: #f5f5f7;
+  --color-fd-muted: rgba(255, 255, 255, 0.05);
+  --color-fd-muted-foreground: #8e8e93;
+  --color-fd-popover: #141416;
+  --color-fd-popover-foreground: #f5f5f7;
+  --color-fd-card: rgba(255, 255, 255, 0.06);
+  --color-fd-card-foreground: #f5f5f7;
+  --color-fd-border: rgba(255, 255, 255, 0.1);
+  --color-fd-primary: #0a84ff;
+  --color-fd-primary-foreground: #ffffff;
+  --color-fd-secondary: rgba(255, 255, 255, 0.08);
+  --color-fd-secondary-foreground: #f5f5f7;
+  --color-fd-accent: rgba(255, 255, 255, 0.1);
+  --color-fd-accent-foreground: #ffffff;
+  --color-fd-ring: #0a84ff;
+}
+
+@theme {
+  --animate-aurora: aurora 60s linear infinite;
+  @keyframes aurora {
+    from {
+      background-position: 50% 50%, 50% 50%;
+    }
+    to {
+      background-position: 350% 50%, 350% 50%;
+    }
+  }
+}
+
+/*
+ * Lumno's liquid glass, as on its New Tab page (lumno-extension:
+ * src/newtab/glass-style.css). A surface becomes glass with four
+ * declarations: background (the tint), backdrop-filter (blur and tone, then
+ * the rim lens from lens.js), box-shadow (rim light, bevel and shadow) and
+ * color (the ink).
+ *
+ * Two materials, chosen per surface by data-kind:
+ * - light: clear glass with dark ink. A thin white wash, the scene behind
+ *   lightly blurred and its colors deepened (saturate) and lifted
+ *   (brightness above 1, which screens toward white), so the glass takes
+ *   its color from behind instead of turning milky.
+ * - dark: smoky glass with light ink, for the dark theme and for dark
+ *   patches of wallpaper under the light theme. Brightness below 1 dims
+ *   the scene like a multiply with black instead of muddying it.
+ *
+ * The playground sets the materials' numbers on the stage (--l-* and
+ * --d-*); each surface sets what it read off the wallpaper under it:
+ * --density (0 thin, 1 dense), --keep (the share of the saturation boost
+ * to keep) and --floor (the least tint its text needs). Sizes are in --u,
+ * one Lumno pixel at the stage's scale.
+ */
+
+@property --m-tint { syntax: '<color>'; inherits: true; initial-value: #ffffff; }
+@property --m-k { syntax: '<number>'; inherits: true; initial-value: 1; }
+@property --m-thin { syntax: '<number>'; inherits: true; initial-value: 0.06; }
+@property --m-dense { syntax: '<number>'; inherits: true; initial-value: 0.22; }
+@property --m-blur { syntax: '<number>'; inherits: true; initial-value: 2; }
+@property --m-sat { syntax: '<number>'; inherits: true; initial-value: 1.8; }
+@property --m-bri { syntax: '<number>'; inherits: true; initial-value: 1.06; }
+@property --m-con { syntax: '<number>'; inherits: true; initial-value: 1; }
+@property --m-catch { syntax: '<number>'; inherits: true; initial-value: 1; }
+@property --m-bevel { syntax: '<number>'; inherits: true; initial-value: 1; }
+@property --m-shadow { syntax: '<number>'; inherits: true; initial-value: 1; }
+@property --density { syntax: '<number>'; inherits: true; initial-value: 0.35; }
+@property --keep { syntax: '<number>'; inherits: true; initial-value: 1; }
+@property --floor { syntax: '<number>'; inherits: true; initial-value: 0; }
+@property --ink { syntax: '<color>'; inherits: true; initial-value: rgba(0, 0, 0, 0.86); }
+@property --ink-2 { syntax: '<color>'; inherits: true; initial-value: rgba(60, 60, 67, 0.7); }
+@property --ink-solid { syntax: '<color>'; inherits: true; initial-value: #000000; }
+@property --ink-a { syntax: '<number>'; inherits: true; initial-value: 0.86; }
+@property --well { syntax: '<color>'; inherits: true; initial-value: rgba(0, 0, 0, 0.15); }
+@property --row-hover { syntax: '<color>'; inherits: true; initial-value: rgba(0, 0, 0, 0.045); }
+@property --row-active { syntax: '<color>'; inherits: true; initial-value: rgba(0, 0, 0, 0.09); }
+
+/* ---------- The two materials ---------- */
+
+.glass {
+  --m-tint: var(--l-tint, #ffffff);
+  --m-k: var(--l-k, 1);
+  --m-thin: var(--l-thin, 0.06);
+  --m-dense: var(--l-dense, 0.22);
+  --m-blur: var(--l-blur, 2);
+  --m-sat: var(--l-sat, 1.8);
+  --m-bri: var(--l-bri, 1.06);
+  --m-con: var(--l-con, 1);
+  --m-catch: var(--l-catch, 1);
+  --m-bevel: var(--l-bevel, 1);
+  --m-shadow: var(--l-shadow, 1);
+  /* Dark ink: one color in fixed steps, multiplied into the glass so it
+     picks up the glass's color and keeps its contrast. */
+  --ink: rgba(0, 0, 0, 0.86);
+  --ink-2: rgba(60, 60, 67, 0.7);
+  --ink-solid: #000000;
+  --ink-a: 0.86;
+  --well: rgba(0, 0, 0, 0.15);
+  --row-hover: rgba(0, 0, 0, 0.06);
+  --row-active: rgba(0, 0, 0, 0.1);
+  --blend: multiply;
+}
+
+/* A capsule (its radius at least half its height) keeps round ends: a
+   superellipse on a radius that is already half the box flattens them.
+   The page marks capsules as they are sized (data-pill). */
+.glass[data-pill] { corner-shape: round; }
+
+.glass[data-kind="dark"],
+.glass-dark {
+  --m-tint: var(--d-tint, #1e1e22);
+  --m-k: var(--d-k, 1);
+  --m-thin: var(--d-thin, 0.16);
+  --m-dense: var(--d-dense, 0.38);
+  --m-blur: var(--d-blur, 2);
+  --m-sat: var(--d-sat, 1.6);
+  --m-bri: var(--d-bri, 0.8);
+  --m-con: var(--d-con, 1);
+  --m-catch: var(--d-catch, 1);
+  --m-bevel: var(--d-bevel, 1);
+  --m-shadow: var(--d-shadow, 1);
+  /* Light ink adds light rather than covering. */
+  --ink: rgba(255, 255, 255, 0.94);
+  --ink-2: rgba(235, 235, 245, 0.64);
+  --ink-solid: #ffffff;
+  --ink-a: 0.94;
+  --well: rgba(255, 255, 255, 0.22);
+  --row-hover: rgba(255, 255, 255, 0.08);
+  --row-active: rgba(255, 255, 255, 0.14);
+  --blend: plus-lighter;
+}
+
+/* ---------- The four declarations ---------- */
+
+.glass {
+  /* The tint opacity setting (--m-k, 0-1.5) scales the tint. Below 1 the
+     tone in the filter and the bevel thin with it (--veil-k), so at 0 only
+     the blur, the rim and the shadow are left: clear glass. The tint never
+     goes below the least opacity the surface's text needs (--floor). */
+  --veil-k: min(1, var(--m-k));
+  --tint-a: min(0.95, max(var(--floor), calc((var(--m-thin) + (var(--m-dense) - var(--m-thin)) * var(--density)) * var(--m-k))));
+  --filter:
+    blur(calc(var(--m-blur) * var(--u, 1px)))
+    saturate(var(--m-sat))
+    contrast(calc(1 + (var(--m-con) - 1) * var(--veil-k)))
+    brightness(calc(1 + (var(--m-bri) - 1) * var(--veil-k)))
+    saturate(var(--keep));
+
+  border-radius: calc(var(--radius, 28) * var(--u, 1px));
+  /* Continuous corners, where the browser draws them (Chromium 139+);
+     elsewhere the plain border-radius stays. */
+  corner-shape: superellipse(var(--corner-k, 1));
+  color: var(--ink);
+  background: color-mix(in srgb, var(--m-tint) calc(var(--tint-a) * 100%), transparent);
+  -webkit-backdrop-filter: var(--filter);
+  backdrop-filter: var(--filter) var(--glass-lens,);
+  isolation: isolate;
+  /* Toggled for a moment to make Safari redraw the glass (playground.js). */
+  will-change: var(--redraw, auto);
+}
+
+/* Light glass: light caught where the rim faces it, on the top left and
+   fainter on the bottom right, over a faint even line that keeps the
+   outline; a firmer hairline and a soft shadow; and the bevel, soft bands
+   just inside the edge, so the plate reads as a thick slab. The bands stay
+   within a few pixels of the edge: a box shadow only mixes plain white and
+   black, so a wide band washes the scene's color out. */
+.glass {
+  box-shadow:
+    inset calc(1.5 * var(--u)) calc(1.5 * var(--u)) var(--u) calc(-1 * var(--u)) rgb(255 255 255 / calc(1 * var(--m-catch))),
+    inset calc(-1.5 * var(--u)) calc(-1.5 * var(--u)) var(--u) calc(-1 * var(--u)) rgb(255 255 255 / calc(0.6 * var(--m-catch))),
+    inset 0 0 0 calc(0.5 * var(--u)) rgb(255 255 255 / calc(0.3 * var(--m-catch))),
+    0 0 0 calc(0.5 * var(--u)) rgb(0 0 0 / calc(0.12 * var(--m-shadow))),
+    0 calc(4 * var(--u)) calc(16 * var(--u)) rgb(0 0 0 / calc(0.1 * var(--m-shadow))),
+    inset 0 calc(6 * var(--u)) calc(8 * var(--u)) calc(-6 * var(--u)) rgb(255 255 255 / calc(0.5 * var(--veil-k) * var(--m-bevel))),
+    inset calc(4 * var(--u)) 0 calc(8 * var(--u)) calc(-6 * var(--u)) rgb(255 255 255 / calc(0.22 * var(--veil-k) * var(--m-bevel))),
+    inset calc(-4 * var(--u)) 0 calc(8 * var(--u)) calc(-6 * var(--u)) rgb(255 255 255 / calc(0.12 * var(--veil-k) * var(--m-bevel))),
+    inset 0 calc(-6 * var(--u)) calc(8 * var(--u)) calc(-6 * var(--u)) rgb(0 0 0 / calc(0.06 * var(--veil-k) * var(--m-bevel)));
+}
+
+/* Dark glass: the same light, dimmer, with a darker outline and shadow.
+   The bottom shade stays faint: over a light wallpaper dark glass is a mid
+   tone, which black only muddies. */
+.glass[data-kind="dark"],
+.glass-dark {
+  box-shadow:
+    inset var(--u) var(--u) calc(0.5 * var(--u)) calc(-0.5 * var(--u)) rgb(255 255 255 / calc(0.46 * var(--m-catch))),
+    inset calc(-1 * var(--u)) calc(-1 * var(--u)) calc(0.5 * var(--u)) calc(-0.5 * var(--u)) rgb(255 255 255 / calc(0.18 * var(--m-catch))),
+    inset 0 0 0 calc(0.5 * var(--u)) rgb(255 255 255 / calc(0.06 * var(--m-catch))),
+    0 0 0 calc(0.5 * var(--u)) rgb(0 0 0 / calc(0.28 * var(--m-shadow))),
+    0 calc(4 * var(--u)) calc(14 * var(--u)) rgb(0 0 0 / calc(0.22 * var(--m-shadow))),
+    inset 0 calc(6 * var(--u)) calc(8 * var(--u)) calc(-6 * var(--u)) rgb(255 255 255 / calc(0.18 * var(--veil-k) * var(--m-bevel))),
+    inset calc(4 * var(--u)) 0 calc(8 * var(--u)) calc(-6 * var(--u)) rgb(255 255 255 / calc(0.07 * var(--veil-k) * var(--m-bevel))),
+    inset calc(-4 * var(--u)) 0 calc(8 * var(--u)) calc(-6 * var(--u)) rgb(255 255 255 / calc(0.04 * var(--veil-k) * var(--m-bevel))),
+    inset 0 calc(-6 * var(--u)) calc(8 * var(--u)) calc(-6 * var(--u)) rgb(0 0 0 / calc(0.08 * var(--veil-k) * var(--m-bevel)));
+}
+
+/* Text and icons on the glass blend with it. Icons are drawn opaque and
+   faded whole: a translucent color darkens where strokes overlap. Only
+   plain text and icons blend: Safari on iOS can leave a whole surface
+   undrawn when its blurred element holds a blended element that also
+   clips (the progress bar), and the slider's thumb would lose its white. */
+.glass .ink,
+.glass .ink-2 {
+  mix-blend-mode: var(--blend);
+}
+
+.glass .ink-2 { color: var(--ink-2); }
+
+/* WebKit (Safari 27 and every browser on iOS) now draws corner-shape, but
+   on a phone it fails to draw a backdrop filter clipped to a superellipse:
+   the player, the one surface that isn't a capsule, stayed blank until it
+   was dragged and then painted in patches. There the glass keeps plain
+   round corners; what isn't glass (the album art) keeps its continuous
+   ones. */
+[data-engine="webkit"] .glass { corner-shape: round; }
+
+/* Where the backdrop is drawn in WebGL (refract.js), the surfaces only add
+   their tint, rim light and ink over it. */
+.stage[data-refract="webgl"] .glass {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.glass svg.ink,
+.glass .ink svg { color: var(--ink-solid); opacity: var(--ink-a); }
+
+/* Switching theme or ink glides between the materials. While a setting is
+   being dragged nothing eases, so the glass follows the slider. */
+.glass {
+  transition:
+    --m-tint 620ms ease, --m-k 620ms ease, --m-thin 620ms ease, --m-dense 620ms ease,
+    --m-blur 620ms ease, --m-sat 620ms ease, --m-bri 620ms ease, --m-con 620ms ease,
+    --m-catch 620ms ease, --m-bevel 620ms ease, --m-shadow 620ms ease,
+    --density 500ms ease, --keep 500ms ease, --floor 500ms ease,
+    --ink 620ms ease, --ink-2 620ms ease, --ink-solid 620ms ease, --ink-a 620ms ease,
+    --well 620ms ease, --row-hover 620ms ease, --row-active 620ms ease,
+    box-shadow 620ms ease;
+}
+
+
+/* Without transparency, or with forced colors: a solid surface in the same
+   tint. */
+@media (prefers-reduced-transparency: reduce) {
+  .glass {
+    background: color-mix(in srgb, var(--m-tint) 96%, transparent);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .glass { border: 1px solid CanvasText; background: Canvas; backdrop-filter: none; }
+}
+
+
+.glass { --u: 1px; }
+/* Tuned for a near-black console: glasswork's defaults assume a wallpaper,
+   so the tint is denser and the backdrop is not dimmed (the adapt.js idea). */
+.glass-control { --radius: 15; --density: 0.75; --d-tint: #34343b; --d-dense: 0.45; --d-bri: 1; }
+.glass-card { --radius: 18; --density: 1; --d-tint: #33333a; --d-dense: 0.5; --d-bri: 1.02; }
+.glass-popover { --radius: 14; --density: 1; --d-tint: #33333a; --d-dense: 0.5; --d-bri: 1.02; }
+.glass-field { --radius: 10; --density: 0.6; --d-tint: #34343b; --d-dense: 0.45; --d-bri: 1; }
+/* Sonner's own [data-sonner-toast] background would beat .glass; repeat the
+   glass tint with a higher-specificity selector. */
+[data-sonner-toast].glass {
+  background: color-mix(in srgb, var(--m-tint) calc(var(--tint-a) * 100%), transparent);
+  border: 0;
+  border-radius: 14px;
+  color: var(--ink);
+  /* Sonner also owns box-shadow with an attribute selector; put the dark
+     glass rim back at the same specificity. */
+  box-shadow:
+    inset 1px 1px 0.5px -0.5px rgb(255 255 255 / 0.46),
+    inset -1px -1px 0.5px -0.5px rgb(255 255 255 / 0.18),
+    inset 0 0 0 0.5px rgb(255 255 255 / 0.06),
+    0 4px 14px rgb(0 0 0 / 0.22);
+}
+
+/* .glass owns box-shadow, so Tailwind's ring utilities never show. Focus
+   uses outline, which glass does not touch. */
+input.glass:focus,
+textarea.glass:focus,
+.glass:focus-visible {
+  outline: 2px solid rgba(10, 132, 255, 0.6);
+  outline-offset: 2px;
+}
+
+button:focus-visible,
+aside nav button:focus-visible {
+  outline: 2px solid rgba(10, 132, 255, 0.55);
+  outline-offset: 2px;
+}
+
+.k-segmented button:focus-visible {
+  outline: 2px solid rgba(10, 132, 255, 0.6);
+  outline-offset: -2px;
+}
+
+.glass-inner {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.glass-nav {
+  --radius: 7; --density: 0.7; --d-tint: #34343b; --d-dense: 0.45; --d-bri: 1;
+  /* The sidebar sits on a flat colour: no blur, no material transition —
+     either one makes the selection flicker when it lands. */
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  transition: none;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+/* Phones: size to the visible viewport (URL bar included/excluded) and stop
+   rubber-banding the page itself; inner scrollers keep their own bounce. */
+@supports (height: 100dvh) {
+  html,
+  body,
+  #root {
+    min-height: 100dvh;
+  }
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+@media (max-width: 767px) {
+  body {
+    overscroll-behavior-y: none;
+  }
+}
+
+/* Never turn a horizontal overscroll into browser back/forward navigation. */
+html,
+body {
+  overscroll-behavior-x: none;
+}
+
+body {
+  margin: 0;
+  background: #000;
+  color: #f5f5f7;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Helvetica Neue',
+    'PingFang SC', 'Noto Sans SC', Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  letter-spacing: -0.01em;
+}
+
+/* Apple "liquid glass" materials: translucent, blurred, with a specular edge. */
+.glass-panel {
+  position: relative;
+  isolation: isolate; /* keeps the ::before/::after light layers under the text */
+  border-radius: 28px;
+  background:
+    radial-gradient(120% 100% at 18% 0%, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.02) 58%),
+    rgba(16, 16, 20, 0.34);
+  backdrop-filter: blur(40px) saturate(180%);
+  -webkit-backdrop-filter: blur(40px) saturate(180%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    inset 1px 0 0 rgba(255, 255, 255, 0.08),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.05),
+    22px 34px 80px -34px rgba(0, 0, 0, 0.95),
+    0 40px 90px -30px rgba(0, 0, 0, 0.95);
+}
+
+.glass-panel::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  background: linear-gradient(
+    155deg,
+    rgba(255, 255, 255, 0.34),
+    rgba(255, 255, 255, 0.05) 32%,
+    transparent 55%,
+    rgba(255, 255, 255, 0.07) 100%
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+
+.glass-panel::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(200deg, rgba(255, 255, 255, 0.075), transparent 38%);
+}
+
+.glass-row {
+  background: rgba(255, 255, 255, 0.075);
+  backdrop-filter: blur(24px) saturate(160%);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.045);
+}
+
+.bg-grain {
+  opacity: 0.04;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* Apple-style button layers: top gloss + pointer specular, both behind text. */
+.apple-btn::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0) 38%);
+}
+
+.apple-btn::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(
+    200px circle at var(--mx, 50%) var(--my, 0%),
+    rgba(255, 255, 255, 0.26),
+    transparent 68%
+  );
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+
+.apple-btn:hover::before {
+  opacity: 1;
+}
+
+.apple-btn:active::before {
+  opacity: 0.7;
+}
+
+/* Console cards use the iOS grouped-list radius instead of the auth card's. */
+.console-card {
+  border-radius: 18px;
+}
+
+/* Sheet + toast materials for the console. */
+
+
+
+
+
+
+
+
+
+
+
+
+/* ---------- System-level polish: scrollbars, selection ---------- */
+* { -webkit-tap-highlight-color: transparent; }
+
+::selection {
+  background: rgb(10 132 255 / 0.35);
+  color: #fff;
+}
+
+/* macOS overlay scrollbars: thin, translucent, only visible on hover */
+* { scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / 0.16) transparent; }
+::-webkit-scrollbar { width: 9px; height: 9px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: rgb(255 255 255 / 0.14);
+  border: 2px solid transparent;
+  background-clip: content-box;
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover { background: rgb(255 255 255 / 0.24); background-clip: content-box; }
+::-webkit-scrollbar-corner { background: transparent; }
+
+/* nested scroll areas should not chain to the page */
+[data-scroll], .overflow-y-auto, .overflow-x-auto { overscroll-behavior: contain; }
+
+/* Dialog body: reserve the scrollbar's lane so it never overlaps the fields,
+   and give focus rings room inside the clipping edge. */
+.dialog-scroll {
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+}
+
+/* Apple-glass theme for the react-querybuilder rule editor. */
+.rqb-glass { color: #d1d1d6; font-size: 12px; }
+.rqb-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
+.rqb-mode { display: inline-flex; background: rgba(255,255,255,0.06); border-radius: 999px; padding: 2px; }
+.rqb-mode button { border: 0; background: transparent; color: #8e8e93; font-size: 11px; padding: 4px 10px; border-radius: 999px; cursor: pointer; }
+.rqb-mode button.is-active { background: rgba(255,255,255,0.18); color: #fff; }
+.rqb-count { margin-left: auto; color: #8e8e93; font-size: 11px; }
+.rqb-template { max-width: 170px; height: 28px; font-size: 11px; }
+.rqb-scroll { overflow-x: auto; padding-bottom: 2px; }
+.rqb-glass .queryBuilder { font-family: inherit; }
+.rqb-glass .ruleGroup { background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.07); border-radius: 12px; padding: 8px; }
+.rqb-glass .ruleGroup .ruleGroup { background: rgba(255,255,255,0.02); box-shadow: inset 2px 0 0 rgba(10,132,255,0.28); }
+.rqb-glass .ruleGroup-header { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; flex-wrap: wrap; }
+.rqb-glass .rule { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; flex-wrap: wrap; }
+.rqb-glass .ruleGroup-body { display: flex; flex-direction: column; gap: 0; }
+.rqb-select, .rqb-input, .rqb-textarea {
+  background: rgba(255,255,255,0.06); border: 0; border-radius: 8px; color: #fff;
+  height: 30px; padding: 0 8px; font-size: 12px; outline: none;
+}
+.rqb-select { padding-right: 22px; }
+.rqb-textarea { width: 100%; height: auto; padding: 10px; font-family: ui-monospace, SFMono-Regular, monospace; line-height: 1.6; }
+.rqb-input:focus, .rqb-select:focus, .rqb-textarea:focus { box-shadow: 0 0 0 1px rgba(10,132,255,0.5); }
+.rqb-between { display: inline-flex; align-items: center; gap: 4px; }
+.rqb-between .rqb-input { width: 84px; }
+.rqb-glass .rule > .rqb-input { flex: 1 1 140px; min-width: 110px; max-width: 280px; }
+.rqb-glass .ruleGroup-header { padding-bottom: 2px; }
+.rqb-between-sep { color: #6e6e73; }
+.rqb-addbtn { display: inline-flex; align-items: center; gap: 4px; background: rgba(10,132,255,0.16); color: #5ac8fa; border: 0; border-radius: 999px; font-size: 11px; padding: 4px 10px; cursor: pointer; }
+.rqb-addbtn:hover { background: rgba(10,132,255,0.26); }
+.rqb-plus { font-weight: 600; }
+.rqb-iconbtn { display: grid; place-items: center; width: 26px; height: 26px; border: 0; border-radius: 999px; background: rgba(255,255,255,0.06); color: #8e8e93; cursor: pointer; font-size: 11px; }
+.rqb-iconbtn:hover { background: rgba(255,105,97,0.2); color: #ff6961; }
+.rqb-combinator { display: inline-flex; background: rgba(255,255,255,0.06); border-radius: 999px; padding: 2px; }
+.rqb-combinator button { border: 0; background: transparent; color: #8e8e93; font-size: 10px; font-weight: 600; letter-spacing: .03em; padding: 3px 8px; border-radius: 999px; cursor: pointer; }
+.rqb-combinator button.is-active { background: rgba(255,255,255,0.18); color: #fff; }
+.rqb-not { border: 0; background: rgba(255,255,255,0.06); color: #8e8e93; font-size: 10px; font-weight: 600; letter-spacing: .03em; padding: 4px 8px; border-radius: 999px; cursor: pointer; }
+.rqb-not.is-active { background: rgba(255,159,10,0.22); color: #ffb340; }
+.rqb-hint { margin-top: 6px; font-size: 11px; color: #6e6e73; line-height: 1.5; }
+.rqb-error { color: #ff6961; }
+.rqb-names { color: #8e8e93; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 640px) {
+  .rqb-glass .rule { align-items: stretch; }
+  .rqb-glass .rule > * { flex: 1 1 100%; }
+  .rqb-glass .rule > .rqb-iconbtn { flex: 0 0 auto; width: 26px; margin-left: auto; }
+  .rqb-glass .rule > .rqb-between { flex: 1 1 100%; }
+  .rqb-glass .ruleGroup-header { gap: 6px; }
+}
+
+/* Accessibility: when the OS asks for more contrast, lift the tertiary text
+   (#6e6e73 ≈ 4.0:1 on the dark glass) above WCAG AA without changing the
+   default Apple-like hierarchy. */
+@media (prefers-contrast: more) {
+  .text-\[\#6e6e73\] { color: #a8a8ae !important; }
+  .text-\[\#8e8e93\] { color: #bcbcc2 !important; }
+  .text-\[\#a1a1a6\] { color: #cfcfd4 !important; }
+  .placeholder\:text-\[\#6e6e73\]::placeholder { color: #a8a8ae !important; }
+}
+
+/* =====================================================================
+ * Appearance tokens — Apple system palette
+ *
+ * Values follow the Human Interface Guidelines system colours (iOS light /
+ * dark). Components paint with Tailwind's `white` token for ink and washes;
+ * mapping it to the label colour is what lets one override flip every
+ * text-white / bg-white/[0.0x] / border-white/[0.0x] to the right theme.
+ *
+ *   label            #000 / #fff
+ *   secondaryLabel   rgba(60,60,67,.6) / rgba(235,235,245,.6)
+ *   tertiaryLabel    rgba(60,60,67,.3) / rgba(235,235,245,.3)
+ *   separator        #C6C6C8 (≈ rgba(60,60,67,.29)) / rgba(84,84,88,.6)
+ *   systemFill       rgba(120,120,128,.20) / rgba(120,120,128,.36)
+ *   groupedBackground #F2F2F7 / #000;  surface #FFFFFF / #1C1C1E
+ *   tint #007AFF / #0A84FF, green #34C759 / #30D158,
+ *   red #FF3B30 / #FF453A, orange #FF9500 / #FF9F0A
+ * ===================================================================== */
+:root {
+  --canvas: #f2f2f7;
+  --surface: #ffffff;
+  --surface-glass: rgba(255, 255, 255, 0.72);
+  --label: #000000;
+  --label-2: rgba(60, 60, 67, 0.6);
+  --label-3: rgba(60, 60, 67, 0.3);
+  --separator: rgba(60, 60, 67, 0.29);
+  --separator-soft: rgba(60, 60, 67, 0.16);
+  --fill: rgba(120, 120, 128, 0.2);
+  --fill-2: rgba(120, 120, 128, 0.16);
+  --fill-3: rgba(120, 120, 128, 0.12);
+  --tint: #007aff;
+  --green: #34c759;
+  --red: #ff3b30;
+  --orange: #ff9500;
+  /* fumadocs follows the same surface hierarchy */
+  --color-fd-background: #f2f2f7;
+  --color-fd-foreground: #1c1c1e;
+  --color-fd-muted: rgba(120, 120, 128, 0.12);
+  --color-fd-muted-foreground: #6e6e73;
+  --color-fd-popover: #ffffff;
+  --color-fd-popover-foreground: #1c1c1e;
+  --color-fd-card: #ffffff;
+  --color-fd-card-foreground: #1c1c1e;
+  --color-fd-border: rgba(60, 60, 67, 0.16);
+  --color-fd-primary: #007aff;
+  --color-fd-primary-foreground: #ffffff;
+  --color-fd-secondary: rgba(120, 120, 128, 0.12);
+  --color-fd-secondary-foreground: #1c1c1e;
+  --color-fd-accent: rgba(120, 120, 128, 0.16);
+  --color-fd-accent-foreground: #000000;
+  --color-fd-ring: #007aff;
+}
+
+[data-theme='dark'] {
+  --canvas: #000000;
+  --surface: #1c1c1e;
+  --surface-glass: rgba(28, 28, 30, 0.6);
+  --label: #ffffff;
+  --label-2: rgba(235, 235, 245, 0.6);
+  --label-3: rgba(235, 235, 245, 0.3);
+  --separator: rgba(84, 84, 88, 0.6);
+  --separator-soft: rgba(84, 84, 88, 0.35);
+  --fill: rgba(120, 120, 128, 0.36);
+  --fill-2: rgba(120, 120, 128, 0.24);
+  --fill-3: rgba(120, 120, 128, 0.16);
+  --tint: #0a84ff;
+  --green: #30d158;
+  --red: #ff453a;
+  --orange: #ff9f0a;
+}
+
+/* The ink flip: every text-white / white-wash now resolves to the theme label. */
+[data-theme='light'] { --color-white: var(--label); color-scheme: light; }
+[data-theme='dark'] { --color-white: var(--label); color-scheme: dark; }
+
+body { background: var(--canvas); color: var(--label); }
+
+/* Canvas: iOS grouped background in light, a flat black stage in dark. */
+[data-theme='light'] .app-backdrop {
+  background: var(--canvas) !important;
+}
+[data-theme='light'] .app-beams { display: none; }
+[data-theme='light'] .app-backdrop::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(70% 45% at 24% 0%, rgba(255, 255, 255, 0.85), transparent 72%);
+}
+[data-theme='dark'] .app-backdrop { background: var(--canvas) !important; }
+
+/* Cards and controls: white surfaces with the official separator, not glass
+   tinted by a wallpaper the console does not have. */
+[data-theme='light'] .glass-card,
+[data-theme='light'] .glass-popover,
+[data-theme='light'] .glass-control,
+[data-theme='light'] .glass-field,
+[data-theme='light'] .glass-nav {
+  --d-tint: #ffffff;
+  --d-dense: 0.62;
+  --d-bri: 1;
+}
+
+/* Dark glass becomes the light glass recipe (white tint, dark ink). */
+[data-theme='light'] .glass[data-kind='dark'],
+[data-theme='light'] .glass-dark {
+  --m-tint: #ffffff;
+  --m-k: 1;
+  --m-thin: 0.35;
+  --m-dense: 0.55;
+  --m-blur: 2;
+  --m-sat: 1;
+  --m-bri: 1;
+  --m-con: 1;
+  --m-catch: 0.7;
+  --m-bevel: 0.35;
+  --m-shadow: 0.45;
+  --ink: var(--label);
+  --ink-2: var(--label-2);
+  --ink-solid: var(--label);
+  --ink-a: 1;
+  --well: var(--fill-3);
+  --row-hover: var(--fill-3);
+  --row-active: var(--fill-2);
+  --blend: multiply;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    inset 0 0 0 0.5px rgba(60, 60, 67, 0.08),
+    0 1px 2px rgba(20, 20, 26, 0.06),
+    0 12px 32px -22px rgba(20, 20, 26, 0.25);
+}
+
+/* Login / account card keeps its own recipe: an opaque iOS card. */
+[data-theme='light'] .glass-panel {
+  color: var(--label);
+  background:
+    radial-gradient(120% 100% at 18% 0%, rgba(255, 255, 255, 0.98), rgba(255, 255, 255, 0.9) 58%),
+    var(--surface);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    inset 0 0 0 1px rgba(60, 60, 67, 0.08),
+    0 24px 70px -38px rgba(20, 20, 26, 0.3),
+    0 10px 28px -20px rgba(20, 20, 26, 0.16);
+}
+[data-theme='light'] .glass-panel::after {
+  background: linear-gradient(
+    155deg,
+    rgba(255, 255, 255, 1),
+    rgba(255, 255, 255, 0.4) 32%,
+    transparent 55%,
+    rgba(60, 60, 67, 0.06) 100%
+  );
+}
+[data-theme='light'] .glass-panel::before {
+  background: linear-gradient(200deg, rgba(255, 255, 255, 0.7), transparent 38%);
+}
+[data-theme='light'] .glass-row {
+  background: var(--fill-3);
+  box-shadow: inset 0 0 0 1px var(--separator-soft);
+}
+
+/* Readable label hierarchy that was tuned for a black canvas. */
+[data-theme='light'] .text-\[\#d1d1d6\] { color: rgba(60, 60, 67, 0.85); }
+[data-theme='light'] .text-\[\#c7c7cc\] { color: rgba(60, 60, 67, 0.7); }
+[data-theme='light'] .text-\[\#a1a1a6\] { color: var(--label-2); }
+[data-theme='light'] .text-\[\#ebebf5\]\/60 { color: rgba(60, 60, 67, 0.45); }
+[data-theme='light'] .text-\[\#9a9aa0\] { color: rgba(60, 60, 67, 0.55); }
+[data-theme='light'] .text-\[\#e5e5ea\] { color: rgba(60, 60, 67, 0.75); }
+[data-theme='light'] .text-\[\#f2f2f7\] { color: var(--label); }
+[data-theme='light'] .text-\[\#ebebf5\] { color: var(--label-2); }
+
+/* Fills: iOS systemFill levels instead of a black wash. */
+[data-theme='light'] .bg-white\/\[0\.04\] { background-color: rgba(120, 120, 128, 0.08); }
+[data-theme='light'] .bg-white\/\[0\.05\] { background-color: var(--fill-3); }
+[data-theme='light'] .bg-white\/\[0\.06\] { background-color: var(--fill-3); }
+[data-theme='light'] .bg-white\/\[0\.07\] { background-color: var(--fill-3); }
+[data-theme='light'] .bg-white\/\[0\.08\] { background-color: var(--fill-2); }
+[data-theme='light'] .bg-white\/\[0\.1\] { background-color: var(--fill-2); }
+[data-theme='light'] .bg-white\/\[0\.12\] { background-color: rgba(120, 120, 128, 0.2); }
+[data-theme='light'] .bg-white\/\[0\.13\] { background-color: rgba(120, 120, 128, 0.22); }
+[data-theme='light'] .bg-white\/\[0\.16\] { background-color: rgba(120, 120, 128, 0.24); }
+
+/* Separators: #C6C6C8 hairlines, the iOS table separator. */
+[data-theme='light'] .border-white\/\[0\.05\],
+[data-theme='light'] .border-white\/\[0\.06\],
+[data-theme='light'] .border-white\/\[0\.07\] { border-color: var(--separator-soft); }
+[data-theme='light'] .border-white\/\[0\.08\],
+[data-theme='light'] .border-white\/\[0\.1\] { border-color: var(--separator); }
+[data-theme='light'] .divide-white\/\[0\.06\] > :not([hidden]) ~ :not([hidden]) { border-color: var(--separator-soft); }
+[data-theme='light'] .ring-white\/\[0\.05\] { --tw-ring-color: var(--separator-soft); }
+[data-theme='light'] .ring-white\/\[0\.07\] { --tw-ring-color: var(--separator-soft); }
+
+/* Accent colours: light uses the iOS light variants of the same hues. */
+[data-theme='light'] .bg-\[\#0a84ff\] { background-color: var(--tint); }
+[data-theme='light'] .bg-\[\#30d158\] { background-color: var(--green); }
+[data-theme='light'] .bg-\[\#ff453a\] { background-color: var(--red); }
+[data-theme='light'] .text-\[\#4ade80\] { color: #248a3d; }
+[data-theme='light'] .text-\[\#64b5ff\] { color: var(--tint); }
+[data-theme='light'] .text-\[\#ff6961\] { color: #d70015; }
+[data-theme='light'] .text-\[\#ffb340\],
+[data-theme='light'] .text-\[\#ff9f0a\] { color: #b25000; }
+[data-theme='light'] .text-\[\#ff8b84\],
+[data-theme='light'] .text-\[\#ff8a80\],
+[data-theme='light'] .text-\[\#ff453a\] { color: #d70015; }
+[data-theme='light'] .bg-\[\#111113\]\/85 { background-color: rgba(242, 242, 247, 0.92); }
+
+/* Overlays, selection, scrollbars follow the ink. */
+[data-theme='light'] .bg-black\/55 { background-color: rgba(0, 0, 0, 0.28); }
+[data-theme='light'] .bg-\[\#050506\] { background-color: var(--canvas); }
+[data-theme='light'] .bg-\[\#101012\]\/90 { background-color: rgba(255, 255, 255, 0.92); }
+[data-theme='light'] ::selection { background: rgb(0 122 255 / 0.22); color: #101012; }
+[data-theme='light'] * { scrollbar-color: rgb(60 60 67 / 0.3) transparent; }
+[data-theme='light'] ::-webkit-scrollbar-thumb { background: rgb(60 60 67 / 0.25); background-clip: content-box; }
+[data-theme='light'] ::-webkit-scrollbar-thumb:hover { background: rgb(60 60 67 / 0.35); background-clip: content-box; }
+[data-theme='light'] .bg-grain { opacity: 0.02; }
+
+/* iOS segmented control in the light theme: a quiet grey trough and a white
+   thumb with a soft shadow (the dark theme keeps its glass thumb). */
+[data-theme='light'] [data-seg='track'] {
+  background: rgba(118, 118, 128, 0.12);
+  box-shadow: none;
+  --tw-ring-color: rgba(60, 60, 67, 0.08);
+}
+[data-theme='light'] [data-seg='thumb'] {
+  background: #ffffff !important;
+  --tw-ring-color: rgba(0, 0, 0, 0.06);
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.12),
+    0 3px 8px rgba(0, 0, 0, 0.08) !important;
+}
+
+/* Light accent for the primary capsule: systemBlue rather than the darker
+   dark-mode gradient. */
+[data-theme='light'] .apple-btn[data-variant='default'] {
+  background: linear-gradient(180deg, #3395ff, #007aff 55%, #006fe6);
+}
+
+/* Glyph tiles: a dark tinted square on the black stage, a pale tinted one with
+   a saturated symbol on a light card (iOS Files / Settings icon tiles). */
+[data-theme='light'] [data-glyph] {
+  color: hsl(var(--glyph-h) 62% 36%) !important;
+  background: hsl(var(--glyph-h) 78% 92%) !important;
+  box-shadow: inset 0 0 0 1px hsl(var(--glyph-h) 45% 82% / 0.7) !important;
+}
+
+/* Secondary text a step darker on white (systemGray was tuned for glass over
+   black); keeps the hierarchy but restores contrast on light fills. */
+[data-theme='light'] .text-\[\#8e8e93\] { color: #6e6e73; }
+
+/* Appearance switch: light track and a white raised thumb, like the segmented
+   control; the radio itself carries the state. */
+[data-theme='light'] [aria-label='Appearance'] {
+  background: rgba(118, 118, 128, 0.12);
+  --tw-ring-color: rgba(60, 60, 67, 0.08);
+}
+[data-theme='light'] [aria-label='Appearance'] [aria-checked='true'] {
+  background: #ffffff;
+  color: var(--label);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12), 0 3px 8px rgba(0, 0, 0, 0.08);
+}
+[data-theme='light'] [aria-label='Appearance'] [aria-checked='false'] {
+  color: var(--label-2);
+}
+
+/* Sidebar selection is neutral, not accent: iPadOS Settings highlights the
+   current row with a fill and keeps the label; blue stays reserved for the
+   primary action, links and data selection (Finder rows). */
+.nav-active {
+  background: rgba(120, 120, 128, 0.36);
+  color: var(--label);
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.06);
+}
+[data-theme='light'] .nav-active {
+  background: rgba(120, 120, 128, 0.16);
+  color: var(--label);
+  box-shadow: inset 0 0 0 0.5px rgba(60, 60, 67, 0.06);
+}
+[data-theme='light'] .nav-active:hover { background: rgba(120, 120, 128, 0.2); }
+
+/* Selected navigation icon takes the accent (iPadOS Settings keeps the row
+   neutral but tints the glyph); the label stays the normal ink. */
+[data-theme='light'] .text-\[\#0a84ff\] { color: var(--tint); }
+
+/* Docs in the light theme: white cards on the grouped canvas and light code
+   wells (the dark theme keeps its tinted glass cards and dark wells). */
+[data-theme='light'] [data-docs] .rounded-2xl.bg-white\/\[0\.06\],
+[data-theme='light'] [data-docs] .rounded-2xl.bg-white\/\[0\.04\],
+[data-theme='light'] [data-docs] .rounded-xl.bg-white\/\[0\.06\] {
+  background-color: #ffffff;
+  --tw-ring-color: var(--separator-soft);
+}
+[data-theme='light'] [data-docs] .bg-black\/30,
+[data-theme='light'] [data-docs] .bg-black\/40 {
+  background-color: rgba(120, 120, 128, 0.08);
+  --tw-ring-color: var(--separator-soft);
+}
+
+/* Bulk-action bar and selected rows: dark glass over the black stage, a white
+   floating capsule over white cards. */
+.bulk-bar {
+  background: rgba(28, 28, 30, 0.92);
+  box-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.9);
+}
+[data-theme='light'] .bulk-bar {
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 10px 30px -12px rgba(20, 20, 26, 0.25), 0 0 0 0.5px var(--separator-soft);
+}
+.row-selected { background: rgba(255, 255, 255, 0.055); }
+[data-theme='light'] .row-selected { background: rgba(120, 120, 128, 0.1); }
+
+/* Checkboxes: the light fill override targets the base class, which has the
+   same specificity as Radix's data-[state=checked] rule and therefore beat it
+   (a checked box stayed grey with a blue border). State wins explicitly. */
+[data-theme='light'] [role='checkbox'] {
+  border-color: rgba(60, 60, 67, 0.35);
+}
+[data-theme='light'] [role='checkbox'][data-state='checked'],
+[data-theme='light'] [role='checkbox'][data-state='indeterminate'] {
+  background-color: var(--tint) !important;
+  border-color: var(--tint) !important;
+}
+
+/* Monograms: a dark saturated disc on the black stage, the lighter iOS
+   contact tint on a white card. */
+[data-theme='light'] [data-avatar] {
+  background: linear-gradient(160deg, hsl(var(--av-h) 52% 60%), hsl(calc(var(--av-h) + 28) 56% 46%)) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), inset 0 -1px 0 rgba(0, 0, 0, 0.12) !important;
+}
+
+/* The rule editor is styled by plain CSS (not Tailwind utilities); give it the
+   same light surfaces as the rest of the form instead of white text on white. */
+[data-theme='light'] .rqb-glass { color: var(--label); }
+[data-theme='light'] .rqb-mode,
+[data-theme='light'] .rqb-combinator {
+  background: rgba(120, 120, 128, 0.12);
+}
+[data-theme='light'] .rqb-mode button,
+[data-theme='light'] .rqb-combinator button,
+[data-theme='light'] .rqb-not { color: var(--label-2); }
+[data-theme='light'] .rqb-mode button.is-active,
+[data-theme='light'] .rqb-combinator button.is-active {
+  background: #ffffff;
+  color: var(--label);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+}
+[data-theme='light'] .rqb-glass .ruleGroup {
+  background: #ffffff;
+  border-color: var(--separator-soft);
+}
+[data-theme='light'] .rqb-glass .ruleGroup .ruleGroup { background: var(--canvas); }
+[data-theme='light'] .rqb-select,
+[data-theme='light'] .rqb-input,
+[data-theme='light'] .rqb-textarea,
+[data-theme='light'] .rqb-iconbtn,
+[data-theme='light'] .rqb-not {
+  background: rgba(120, 120, 128, 0.12);
+  color: var(--label);
+}
+[data-theme='light'] .rqb-addbtn { background: rgba(0, 122, 255, 0.12); color: var(--tint); }
+[data-theme='light'] .rqb-addbtn:hover { background: rgba(0, 122, 255, 0.2); }
+[data-theme='light'] .rqb-count,
+[data-theme='light'] .rqb-hint,
+[data-theme='light'] .rqb-names,
+[data-theme='light'] .rqb-between-sep { color: var(--label-2); }
+[data-theme='light'] .rqb-error { color: #d70015; }
+[data-theme='light'] .rqb-not.is-active { background: rgba(255, 149, 0, 0.18); color: #b25000; }
+
+/* Remaining accent/muted literals used by pills and hints. */
+[data-theme='light'] .text-\[\#6cb6ff\] { color: var(--tint); }
+[data-theme='light'] .text-\[\#5b5b60\] { color: var(--label-2); }
+
+/* Status text: the dark-mode green is unreadable on white; use the iOS
+   dark-variant green for labels (the dot keeps systemGreen). */
+[data-theme='light'] .text-\[\#30d158\] { color: #248a3d; }

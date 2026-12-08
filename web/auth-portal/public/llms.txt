@@ -1,0 +1,35 @@
+# IAM
+
+> Central identity and authorization for IAM platforms (Keycloak + IAM API).
+> Every platform should sign users in through IAM (OIDC SSO) and ask IAM for
+> permissions on every write. Authorization-only (local login + IAM checks) is
+> transitional; directory sync is read-only. Usernames keep their casing but match
+> case-insensitively; accounts require a verified mailbox.
+
+## Machine-readable contract
+
+- JSON:      https://iam.example.com/api/v1/public/integration
+- Discovery: https://iam.example.com/.well-known/iam-integration.json
+- Markdown:  https://iam.example.com/api/v1/public/integration.md
+- Human:     https://iam.example.com/#/docs
+
+## Key endpoints
+
+- POST /api/v1/authorization/check        (service client, platform-scoped)
+- POST /api/v1/authorization/check-batch  (up to 200 checks)
+- GET  /api/v1/me/profile                 (end-user access token)
+- GET  /api/v1/me/memberships             (end-user access token)
+- OIDC issuer: https://iam.example.com/auth/realms/main
+
+## What the contract contains
+
+modes (A authorization-only / B OIDC SSO / C directory), OIDC endpoints, the
+authorization-check request/response shapes, curl + JavaScript + Python
+quickstarts, username/activation rules, error codes, FAQ, glossary, onboarding
+inputs and the acceptance checklist.
+
+## Onboarding inputs a platform team must provide
+
+platform code, display name, owners, permission codes, role/permission mapping,
+mode (SSO / authorization-only / directory), (SSO) redirect + post-logout URIs, backend egress, organization
+inheritance, data classification, contacts.

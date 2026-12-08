@@ -1,0 +1,73 @@
+{
+  "annotations": { "list": [] },
+  "editable": true,
+  "graphTooltip": 1,
+  "panels": [
+    {
+      "type": "timeseries",
+      "title": "HTTP request rate",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "refId": "A", "expr": "sum(rate(iam_http_requests_total[5m])) by (route)" }]
+    },
+    {
+      "type": "timeseries",
+      "title": "HTTP 5xx rate",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "refId": "A", "expr": "sum(rate(iam_http_requests_total{status=~\"5..\"}[5m]))" }]
+    },
+    {
+      "type": "timeseries",
+      "title": "Authorization decisions",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "refId": "A", "expr": "sum(rate(iam_authorization_checks_total[5m])) by (result)" }]
+    },
+    {
+      "type": "stat",
+      "title": "Authorization cache hit ratio",
+      "gridPos": { "h": 8, "w": 6, "x": 12, "y": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "refId": "A", "expr": "sum(rate(iam_authz_cache_total{result=\"hit\"}[5m])) / clamp_min(sum(rate(iam_authz_cache_total[5m])), 0.001)" }],
+      "fieldConfig": { "defaults": { "unit": "percentunit", "min": 0, "max": 1 }, "overrides": [] }
+    },
+    {
+      "type": "stat",
+      "title": "OpenFGA shadow mismatches (5m)",
+      "gridPos": { "h": 8, "w": 6, "x": 18, "y": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "refId": "A", "expr": "increase(iam_authz_shadow_mismatch_total[5m])" }]
+    },
+    {
+      "type": "timeseries",
+      "title": "OpenFGA checks",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 16 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "refId": "A", "expr": "sum(rate(iam_openfga_checks_total[5m])) by (result)" }]
+    },
+    {
+      "type": "timeseries",
+      "title": "Outbox events by status",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 16 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "refId": "A", "expr": "iam_outbox_events" }]
+    },
+    {
+      "type": "stat",
+      "title": "Policy version",
+      "gridPos": { "h": 5, "w": 4, "x": 0, "y": 24 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "refId": "A", "expr": "iam_policy_version" }]
+    }
+  ],
+  "refresh": "30s",
+  "schemaVersion": 39,
+  "tags": ["iam", "iam"],
+  "templating": { "list": [] },
+  "time": { "from": "now-6h", "to": "now" },
+  "timezone": "browser",
+  "title": "IAM Platform",
+  "uid": "iam-platform",
+  "version": 1
+}

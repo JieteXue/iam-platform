@@ -1,0 +1,13 @@
+# Point these ExternalName services at the existing Keycloak and PostgreSQL.
+apiVersion: v1
+kind: Service
+metadata:
+  name: keycloak
+  namespace: iam
+spec:
+  type: ExternalName
+  externalName: keycloak.example.internal
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080

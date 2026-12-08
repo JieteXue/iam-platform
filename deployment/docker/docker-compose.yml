@@ -1,0 +1,171 @@
+name: iam
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: iam
+      POSTGRES_PASSWORD: iam
+      POSTGRES_DB: iam
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./init-db.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U iam -d iam"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      KC_HOSTNAME: http://localhost:8081
+      KC_HOSTNAME_STRICT: "false"
+      KC_HTTP_ENABLED: "true"
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: iam
+      KC_DB_PASSWORD: iam
+    volumes:
+      - ../keycloak/realm-export.json:/opt/keycloak/data/import/realm.json:ro
+    ports:
+      - "8081:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redisdata:/data
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  openfga:
+    image: openfga/openfga:v1.23.0
+    command: ["run"]
+    environment:
+      OPENFGA_DATASTORE_ENGINE: postgres
+      OPENFGA_DATASTORE_URI: postgres://iam:iam@postgres:5432/openfga?sslmode=disable
+      OPENFGA_MIGRATE: "true"
+      OPENFGA_PLAYGROUND_ENABLED: "true"
+    ports:
+      - "8082:8080"
+      - "8083:8081"
+      - "3000:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  iam:
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+    environment:
+      ADDR: ":8080"
+      DATABASE_URL: postgres://iam:iam@postgres:5432/iam?sslmode=disable
+      REDIS_URL: redis://redis:6379/0
+      AUTHZ_CACHE_TTL: 30s
+      AUTHZ_ENGINE: ${AUTHZ_ENGINE:-sql}
+      OPENFGA_API_URL: http://openfga:8080
+      OPENFGA_STORE_ID: ${OPENFGA_STORE_ID:-}
+      OPENFGA_MODEL_ID: ${OPENFGA_MODEL_ID:-}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      OTEL_SERVICE_NAME: iam-server
+      # Local compose keeps dev auth so curl works without a token.
+      # For OIDC mode use AUTH_MODE=oidc and OIDC_ISSUER=http://localhost:8081/realms/main
+      AUTH_MODE: ${AUTH_MODE:-dev}
+      OIDC_ISSUER: ${OIDC_ISSUER:-http://localhost:8081/realms/main}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-iam-service}
+      SEED_DEMO: "true"
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173}
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  iam-outbox:
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+    entrypoint: ["/usr/local/bin/iam-outbox"]
+    environment:
+      DATABASE_URL: postgres://iam:iam@postgres:5432/iam?sslmode=disable
+      OPENFGA_API_URL: http://openfga:8080
+      OPENFGA_STORE_ID: ${OPENFGA_STORE_ID:-}
+      OPENFGA_MODEL_ID: ${OPENFGA_MODEL_ID:-}
+      OUTBOX_BATCH: 20
+      OUTBOX_POLL_INTERVAL: 2s
+    depends_on:
+      iam:
+        condition: service_started
+      openfga:
+        condition: service_started
+    profiles: ["outbox"]
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    command: ["--config.file=/etc/prometheus/prometheus.yml"]
+    volumes:
+      - ../monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ../monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - promdata:/prometheus
+    ports:
+      - "9090:9090"
+    profiles: ["observability"]
+    depends_on:
+      - iam
+      - openfga
+
+  grafana:
+    image: grafana/grafana:11.2.0
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - grafanadata:/var/lib/grafana
+      - ../monitoring/grafana-dashboard.json:/var/lib/grafana/dashboards/iam.json:ro
+      - ../monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+    ports:
+      - "3001:3000"
+    profiles: ["observability"]
+    depends_on:
+      - prometheus
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.111.0
+    command: ["--config=/etc/otelcol/config.yaml"]
+    volumes:
+      - ../monitoring/otel-collector.yml:/etc/otelcol/config.yaml:ro
+    ports:
+      - "4317:4317"
+      - "4318:4318"
+    profiles: ["observability"]
+
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    profiles: ["async"]
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+
+volumes:
+  pgdata:
+  redisdata:
+  promdata:
+  grafanadata:

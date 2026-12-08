@@ -1,0 +1,4 @@
+platform,role_code,user,source,scope,last_login,decision,reviewer,reviewed_at
+teaching,teacher,alice@example.edu,group:developers,GLOBAL,2026-11-20,keep,,
+teaching,teacher,bob@example.edu,user-binding,RESOURCE:proj-1,,revoke,,
+project,project_admin,carol@example.edu,group:tech_department,ORGANIZATION:dept-tech,2026-09-01,keep,,

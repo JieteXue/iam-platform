@@ -1,0 +1,222 @@
+{
+  "realm": "main",
+  "enabled": true,
+  "displayName": "IAM (quickstart)",
+  "sslRequired": "none",
+  "registrationAllowed": true,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": false,
+  "editUsernameAllowed": false,
+  "accessTokenLifespan": 300,
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 36000,
+  "roles": {
+    "realm": [
+      {
+        "name": "iam-admin",
+        "description": "IAM 管理控制台管理员"
+      },
+      {
+        "name": "iam-service",
+        "description": "允许调用统一授权 API 的服务身份"
+      }
+    ]
+  },
+  "users": [
+    {
+      "username": "admin",
+      "enabled": true,
+      "email": "admin@example.edu",
+      "emailVerified": true,
+      "firstName": "IAM",
+      "lastName": "Admin",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "admin",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "iam-admin"
+      ]
+    },
+    {
+      "username": "alice",
+      "enabled": true,
+      "email": "alice@example.edu",
+      "emailVerified": true,
+      "firstName": "Alice",
+      "lastName": "Zhang",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "alice",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "iam-admin"
+      ]
+    },
+    {
+      "username": "service-account-iam-service",
+      "enabled": true,
+      "serviceAccountClientId": "iam-service",
+      "realmRoles": [
+        "iam-service"
+      ]
+    }
+  ],
+  "clients": [
+    {
+      "clientId": "iam-admin-web",
+      "name": "IAM 管理控制台",
+      "description": "管理门户前端，使用 Authorization Code + PKCE",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [
+        "https://iam.example.com/",
+        "https://iam.example.com/*",
+        "http://localhost:5173/",
+        "http://localhost:5173/*",
+        "http://localhost:8080/",
+        "http://localhost:8080/*"
+      ],
+      "webOrigins": [
+        "https://iam.example.com",
+        "http://localhost:5173",
+        "http://localhost:8080"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:8080/*##http://localhost:5173/*"
+      }
+    },
+    {
+      "clientId": "iam-service",
+      "name": "IAM 后端服务",
+      "description": "用于服务间调用与授权检查的机密客户端",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "dev-iam-service-secret",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "redirectUris": [],
+      "webOrigins": []
+    },
+    {
+      "clientId": "platform-a-web",
+      "name": "教学平台",
+      "description": "示例业务平台 A",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "http://localhost:5174/*"
+      ],
+      "webOrigins": [
+        "http://localhost:5174"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      }
+    },
+    {
+      "clientId": "platform-b-web",
+      "name": "科研平台",
+      "description": "示例业务平台 B",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "http://localhost:5175/*"
+      ],
+      "webOrigins": [
+        "http://localhost:5175"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      }
+    },
+    {
+      "clientId": "platform-c-web",
+      "name": "项目管理平台",
+      "description": "示例业务平台 C",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "http://localhost:5176/*"
+      ],
+      "webOrigins": [
+        "http://localhost:5176"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      }
+    },
+    {
+      "clientId": "platform-a-api",
+      "name": "教学平台 后端服务",
+      "description": "平台后端服务身份，只能查询本平台的授权",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "dev-platform-a-secret",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "redirectUris": [],
+      "webOrigins": []
+    },
+    {
+      "clientId": "platform-b-api",
+      "name": "科研平台 后端服务",
+      "description": "平台后端服务身份，只能查询本平台的授权",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "dev-platform-b-secret",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "redirectUris": [],
+      "webOrigins": []
+    },
+    {
+      "clientId": "platform-c-api",
+      "name": "项目管理平台 后端服务",
+      "description": "平台后端服务身份，只能查询本平台的授权",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "dev-platform-c-secret",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "redirectUris": [],
+      "webOrigins": []
+    }
+  ],
+  "registrationEmailAsUsername": true,
+  "verifyEmail": true
+}

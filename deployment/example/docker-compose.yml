@@ -1,0 +1,99 @@
+# One-command quickstart: Postgres + Keycloak + IAM API + portal on :8080.
+# Everything uses example.edu accounts and dev-only passwords.
+name: iam-quickstart
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: iam
+      POSTGRES_USER: iam
+      POSTGRES_PASSWORD: iam
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U iam -d iam"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    volumes:
+      - db:/var/lib/postgresql/data
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      KC_HTTP_RELATIVE_PATH: /auth
+      KC_HOSTNAME: http://localhost:8080/auth
+      KC_HOSTNAME_STRICT: "false"
+      KC_PROXY_HEADERS: xforwarded
+      KC_HEALTH_ENABLED: "true"
+    volumes:
+      - ./realm.json:/opt/keycloak/data/import/realm.json:ro
+    healthcheck:
+      # KC_HTTP_RELATIVE_PATH=/auth also prefixes the management endpoints.
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /auth/health/ready HTTP/1.1\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && head -1 <&3 | grep -q 200"]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+
+  iam:
+    build:
+      context: ../..
+      args:
+        GOPROXY: ${GOPROXY:-https://proxy.golang.org,direct}
+    environment:
+      DATABASE_URL: postgres://iam:iam@db:5432/iam?sslmode=disable
+      ADDR: ":8080"
+      AUTH_MODE: oidc
+      OIDC_ISSUER: http://localhost:8080/auth/realms/main
+      # The container reaches Keycloak directly; browsers use publisher above.
+      OIDC_DISCOVERY_URL: http://keycloak:8080/auth/realms/main
+      OIDC_CLIENT_ID: iam-admin-web
+      OIDC_ADMIN_ROLE: iam-admin
+      OIDC_SERVICE_ROLE: iam-service
+      PUBLIC_BASE_URL: http://localhost:8080
+      PUBLIC_LOGIN_CLIENT_ID: iam-admin-web
+      CORS_ORIGINS: http://localhost:8080
+      IAM_REGISTRATION_MODE: open
+      IAM_REGISTRATION_REQUIRE_EMPLOYEE_ID: "false"
+      IAM_REGISTRATION_EMAIL_DOMAINS: example.edu
+      KEYCLOAK_ADMIN_URL: http://keycloak:8080/auth
+      KEYCLOAK_ADMIN_USER: admin
+      KEYCLOAK_ADMIN_PASSWORD: admin
+      KEYCLOAK_REALM: main
+    depends_on:
+      db:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/healthz >/dev/null"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  seed:
+    build:
+      context: ../..
+      args:
+        GOPROXY: ${GOPROXY:-https://proxy.golang.org,direct}
+    entrypoint: ["/usr/local/bin/iam-seed"]
+    environment:
+      DATABASE_URL: postgres://iam:iam@db:5432/iam?sslmode=disable
+    depends_on:
+      iam:
+        condition: service_healthy
+    restart: "no"
+
+  portal:
+    build:
+      context: ../../web/auth-portal
+    ports:
+      - "8080:80"
+    depends_on:
+      iam:
+        condition: service_healthy
+
+volumes:
+  db:

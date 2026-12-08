@@ -1,0 +1,2644 @@
+{
+  "version": 1,
+  "description": "Machine-readable admin command catalog. Paths are relative to the IAM base URL. audiences: global = realm role iam-admin, platform = platform super_admin, service = iam-service client.",
+  "commands": [
+    {
+      "id": "audit.export",
+      "audience": "global",
+      "method": "GET",
+      "path": "/api/v1/audit-logs/export",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "audit.list",
+      "audience": "global",
+      "method": "GET",
+      "path": "/api/v1/audit-logs",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "authz.check",
+      "audience": "service",
+      "method": "POST",
+      "path": "/api/v1/authorization/check",
+      "body": {
+        "user_id": "<uid>",
+        "platform": "<code>",
+        "resource": {
+          "type": "",
+          "id": ""
+        },
+        "action": "<permission>"
+      },
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "authz.check-batch",
+      "audience": "service",
+      "method": "POST",
+      "path": "/api/v1/authorization/check-batch",
+      "body": {
+        "checks": []
+      },
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "authz.sources",
+      "audience": "service",
+      "method": "GET",
+      "path": "/api/v1/users/{id}/authorization-sources",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "binding.group.create",
+      "audience": "global",
+      "method": "POST",
+      "path": "/api/v1/group-role-bindings",
+      "body": {
+        "group_id": "<gid>",
+        "platform_id": "<pid>",
+        "role_id": "<rid>",
+        "scope": {
+          "type": "GLOBAL"
+        }
+      },
+      "expect": [
+        201
+      ]
+    },
+    {
+      "id": "binding.group.revoke",
+      "audience": "global",
+      "method": "DELETE",
+      "path": "/api/v1/group-role-bindings/{id}",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "binding.list",
+      "audience": "global",
+      "method": "GET",
+      "path": "/api/v1/group-role-bindings",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "binding.user.create",
+      "audience": "global",
+      "method": "POST",
+      "path": "/api/v1/user-role-bindings",
+      "body": {
+        "user_id": "<uid>",
+        "platform_id": "<pid>",
+        "role_id": "<rid>",
+        "scope": {
+          "type": "GLOBAL"
+        }
+      },
+      "expect": [
+        201
+      ]
+    },
+    {
+      "id": "binding.user.revoke",
+      "audience": "global",
+      "method": "DELETE",
+      "path": "/api/v1/user-role-bindings/{id}",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "group.create.platform",
+      "audience": "global",
+      "method": "POST",
+      "path": "/api/v1/groups",
+      "body": {
+        "code": "<code>",
+        "name": "<name>",
+        "group_type": "PLATFORM",
+        "platform_id": "<platform-id>"
+      },
+      "expect": [
+        201
+      ]
+    },
+    {
+      "id": "group.disable",
+      "audience": "global",
+      "method": "POST",
+      "path": "/api/v1/groups/{id}/disable",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "group.list",
+      "audience": "platform",
+      "method": "GET",
+      "path": "/api/v1/platform-admin/{platformId}/groups",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "group.member.add",
+      "audience": "global",
+      "method": "POST",
+      "path": "/api/v1/groups/{id}/members",
+      "body": {
+        "user_id": "<user-id>"
+      },
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "group.member.remove",
+      "audience": "global",
+      "method": "DELETE",
+      "path": "/api/v1/groups/{id}/members/{userId}",
+      "expect": [
+        204
+      ]
+    },
+    {
+      "id": "group.members.export",
+      "audience": "global",
+      "method": "GET",
+      "path": "/api/v1/groups/{id}/members/export",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "group.members.import",
+      "audience": "global",
+      "method": "POST",
+      "path": "/api/v1/groups/{id}/members/import",
+      "body": {
+        "entries": [
+          {
+            "username": "<username>"
+          }
+        ]
+      },
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "group.members.list",
+      "audience": "platform",
+      "method": "GET",
+      "path": "/api/v1/platform-admin/{platformId}/groups/{groupId}/members",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "invitation.create",
+      "audience": "global",
+      "method": "POST",
+      "path": "/api/v1/invitations",
+      "body": {
+        "email": "<email>",
+        "platform_id": "<pid>",
+        "role_ids": [
+          "<rid>"
+        ],
+        "expires_in_hours": 168
+      },
+      "expect": [
+        201
+      ]
+    },
+    {
+      "id": "invitation.resend",
+      "audience": "global",
+      "method": "POST",
+      "path": "/api/v1/invitations/{id}/resend",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "invitation.revoke",
+      "audience": "global",
+      "method": "DELETE",
+      "path": "/api/v1/invitations/{id}",
+      "expect": [
+        204
+      ]
+    },
+    {
+      "id": "me.admin-requests",
+      "audience": "platform",
+      "method": "GET",
+      "path": "/api/v1/me/admin-requests",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "me.logout-all",
+      "audience": "self",
+      "method": "POST",
+      "path": "/api/v1/me/logout-all",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "me.platforms",
+      "audience": "platform",
+      "method": "GET",
+      "path": "/api/v1/me/platforms",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "me.session.logout",
+      "audience": "self",
+      "method": "DELETE",
+      "path": "/api/v1/me/sessions/{sessionId}",
+      "expect": [
+        204
+      ]
+    },
+    {
+      "id": "me.sessions.list",
+      "audience": "self",
+      "method": "GET",
+      "path": "/api/v1/me/sessions",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "notify-provider.create",
+      "audience": "global",
+      "method": "POST",
+      "path": "/api/v1/notify-providers",
+      "expect": [
+        201
+      ],
+      "body": {
+        "name": "<name>",
+        "type": "smtp",
+        "config": {
+          "host": "smtp.example.com",
+          "port": 587,
+          "from": "IAM <no-reply@example.com>",
+          "tls": "starttls"
+        }
+      }
+    },
+    {
+      "id": "notify-provider.delete",
+      "audience": "global",
+      "method": "DELETE",
+      "path": "/api/v1/notify-providers/{id}",
+      "expect": [
+        204
+      ]
+    },
+    {
+      "id": "notify-provider.get",
+      "audience": "global",
+      "method": "GET",
+      "path": "/api/v1/notify-providers/{id}",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "notify-provider.list",
+      "audience": "global",
+      "method": "GET",
+      "path": "/api/v1/notify-providers",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "notify-provider.test",
+      "audience": "global",
+      "method": "POST",
+      "path": "/api/v1/notify-providers/{id}/test",
+      "expect": [
+        200
+      ],
+      "body": {
+        "to": "ops@example.com"
+      }
+    },
+    {
+      "id": "notify-provider.update",
+      "audience": "global",
+      "method": "PATCH",
+      "path": "/api/v1/notify-providers/{id}",
+      "expect": [
+        200
+      ],
+      "body": {
+        "enabled": true
+      }
+    },
+    {
+      "id": "pa.admin-request.approve",
+      "audience": "platform",
+      "method": "POST",
+      "path": "/api/v1/platform-admin/{platformId}/requests/{requestId}/approve",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "pa.admin-request.list",
+      "audience": "platform",
+      "method": "GET",
+      "path": "/api/v1/platform-admin/{platformId}/requests",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "pa.admin-request.reject",
+      "audience": "platform",
+      "method": "POST",
+      "path": "/api/v1/platform-admin/{platformId}/requests/{requestId}/reject",
+      "body": {
+        "note": "<note>"
+      },
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "pa.admin.add",
+      "audience": "platform",
+      "method": "POST",
+      "path": "/api/v1/platform-admin/{platformId}/admins",
+      "body": {
+        "user_id": "<uid>"
+      },
+      "expect": [
+        200
+      ],
+      "note": "only the primary administrator"
+    },
+    {
+      "id": "pa.admin.remove",
+      "audience": "platform",
+      "method": "DELETE",
+      "path": "/api/v1/platform-admin/{platformId}/admins/{userId}",
+      "expect": [
+        204
+      ],
+      "note": "only the primary administrator"
+    },
+    {
+      "id": "pa.binding.create",
+      "audience": "platform",
+      "method": "POST",
+      "path": "/api/v1/platform-admin/{platformId}/bindings",
+      "body": {
+        "group_id": "<gid>",
+        "role_id": "<rid>",
+        "scope_type": "GLOBAL"
+      },
+      "expect": [
+        201
+      ]
+    },
+    {
+      "id": "pa.binding.list",
+      "audience": "platform",
+      "method": "GET",
+      "path": "/api/v1/platform-admin/{platformId}/bindings",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "pa.binding.revoke",
+      "audience": "platform",
+      "method": "DELETE",
+      "path": "/api/v1/platform-admin/{platformId}/bindings/{bindingId}",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "pa.group.create",
+      "audience": "platform",
+      "method": "POST",
+      "path": "/api/v1/platform-admin/{platformId}/groups",
+      "body": {
+        "code": "<code>",
+        "name": "<name>"
+      },
+      "expect": [
+        201
+      ]
+    },
+    {
+      "id": "pa.group.delete",
+      "audience": "platform",
+      "method": "DELETE",
+      "path": "/api/v1/platform-admin/{platformId}/groups/{groupId}",
+      "expect": [
+        200,
+        204
+      ]
+    },
+    {
+      "id": "pa.group.disable",
+      "audience": "platform",
+      "method": "POST",
+      "path": "/api/v1/platform-admin/{platformId}/groups/{groupId}/disable",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "pa.group.duplicate",
+      "audience": "platform",
+      "method": "POST",
+      "path": "/api/v1/platform-admin/{platformId}/groups/{groupId}/duplicate",
+      "body": {
+        "code": "<code>",
+        "name": "<name>"
+      },
+      "expect": [
+        201
+      ]
+    },
+    {
+      "id": "pa.group.enable",
+      "audience": "platform",
+      "method": "POST",
+      "path": "/api/v1/platform-admin/{platformId}/groups/{groupId}/enable",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "pa.group.export",
+      "audience": "platform",
+      "method": "GET",
+      "path": "/api/v1/platform-admin/{platformId}/groups/export",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "pa.group.import",
+      "audience": "platform",
+      "method": "POST",
+      "path": "/api/v1/platform-admin/{platformId}/groups/import",
+      "body": {
+        "groups": [
+          {
+            "code": "<code>",
+            "name": "<name>"
+          }
+        ]
+      },
+      "expect": [
+        200,
+        201
+      ]
+    },
+    {
+      "id": "pa.group.member.add",
+      "audience": "platform",
+      "method": "POST",
+      "path": "/api/v1/platform-admin/{platformId}/groups/{groupId}/members",
+      "body": {
+        "user_id": "<uid>"
+      },
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "pa.group.member.remove",
+      "audience": "platform",
+      "method": "DELETE",
+      "path": "/api/v1/platform-admin/{platformId}/groups/{groupId}/members/{userId}",
+      "expect": [
+        200,
+        204
+      ]
+    },
+    {
+      "id": "pa.group.members.export",
+      "audience": "platform",
+      "method": "GET",
+      "path": "/api/v1/platform-admin/{platformId}/groups/{groupId}/members/export",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "pa.group.members.import",
+      "audience": "platform",
+      "method": "POST",
+      "path": "/api/v1/platform-admin/{platformId}/groups/{groupId}/members/import",
+      "body": {
+        "entries": [
+          {
+            "username": "<username>"
+          }
+        ]
+      },
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "pa.group.move",
+      "audience": "platform",
+      "method": "POST",
+      "path": "/api/v1/platform-admin/{platformId}/groups/{groupId}/move",
+      "body": {
+        "parent_group_id": "<gid or null>"
+      },
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "pa.group.update",
+      "audience": "platform",
+      "method": "PATCH",
+      "path": "/api/v1/platform-admin/{platformId}/groups/{groupId}",
+      "body": {
+        "name": "<name>"
+      },
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "pa.invitation.create",
+      "audience": "platform",
+      "method": "POST",
+      "path": "/api/v1/platform-admin/{platformId}/invitations",
+      "body": {
+        "email": "<email>",
+        "role_ids": [
+          "<rid>"
+        ]
+      },
+      "expect": [
+        201
+      ]
+    },
+    {
+      "id": "pa.invitation.list",
+      "audience": "platform",
+      "method": "GET",
+      "path": "/api/v1/platform-admin/{platformId}/invitations",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "pa.invitation.resend",
+      "audience": "platform",
+      "method": "POST",
+      "path": "/api/v1/platform-admin/{platformId}/invitations/{invitationId}/resend",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "pa.invitation.revoke",
+      "audience": "platform",
+      "method": "DELETE",
+      "path": "/api/v1/platform-admin/{platformId}/invitations/{invitationId}",
+      "expect": [
+        200,
+        204
+      ]
+    },
+    {
+      "id": "pa.join-code.create",
+      "audience": "platform",
+      "method": "POST",
+      "path": "/api/v1/platform-admin/{platformId}/join-codes",
+      "expect": [
+        201
+      ],
+      "body": {
+        "name": "公开招新",
+        "default_role_ids": [
+          "<role-id>"
+        ],
+        "require_approval": true,
+        "max_uses": 0
+      }
+    },
+    {
+      "id": "pa.join-code.disable",
+      "audience": "platform",
+      "method": "POST",
+      "path": "/api/v1/platform-admin/{platformId}/join-codes/{joinCodeId}/disable",
+      "expect": [
+        204
+      ]
+    },
+    {
+      "id": "pa.join-code.list",
+      "audience": "platform",
+      "method": "GET",
+      "path": "/api/v1/platform-admin/{platformId}/join-codes",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "pa.join-registration.approve",
+      "audience": "platform",
+      "method": "POST",
+      "path": "/api/v1/platform-admin/{platformId}/join-registrations/{registrationId}/approve",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "pa.join-registration.list",
+      "audience": "platform",
+      "method": "GET",
+      "path": "/api/v1/platform-admin/{platformId}/join-registrations",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "pa.join-registration.reject",
+      "audience": "platform",
+      "method": "POST",
+      "path": "/api/v1/platform-admin/{platformId}/join-registrations/{registrationId}/reject",
+      "expect": [
+        204
+      ]
+    },
+    {
+      "id": "pa.oidc.get",
+      "audience": "platform",
+      "method": "GET",
+      "path": "/api/v1/platform-admin/{platformId}/oidc",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "pa.oidc.rotate-secret",
+      "audience": "platform",
+      "method": "POST",
+      "path": "/api/v1/platform-admin/{platformId}/oidc/rotate-secret",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "pa.oidc.set",
+      "audience": "platform",
+      "method": "PUT",
+      "path": "/api/v1/platform-admin/{platformId}/oidc",
+      "body": {
+        "redirect_uris": [
+          "<redirect-uri>"
+        ],
+        "post_logout_uris": [
+          "<logout-uri>"
+        ]
+      },
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "pa.owner.list",
+      "audience": "platform",
+      "method": "GET",
+      "path": "/api/v1/platform-admin/{platformId}/owners",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "pa.permission.create",
+      "audience": "platform",
+      "method": "POST",
+      "path": "/api/v1/platform-admin/{platformId}/permissions",
+      "body": {
+        "code": "<code>",
+        "name": "<name>"
+      },
+      "expect": [
+        201
+      ]
+    },
+    {
+      "id": "pa.permission.disable",
+      "audience": "platform",
+      "method": "POST",
+      "path": "/api/v1/platform-admin/{platformId}/permissions/{permissionId}/disable",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "pa.permission.enable",
+      "audience": "platform",
+      "method": "POST",
+      "path": "/api/v1/platform-admin/{platformId}/permissions/{permissionId}/enable",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "pa.permission.list",
+      "audience": "platform",
+      "method": "GET",
+      "path": "/api/v1/platform-admin/{platformId}/permissions",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "pa.primary-owner.transfer",
+      "audience": "platform",
+      "method": "PUT",
+      "path": "/api/v1/platform-admin/{platformId}/primary-owner",
+      "body": {
+        "user_id": "<uid>"
+      },
+      "expect": [
+        200
+      ],
+      "note": "successor must already be an administrator"
+    },
+    {
+      "id": "pa.report.access-review",
+      "audience": "platform",
+      "method": "GET",
+      "path": "/api/v1/platform-admin/{platformId}/reports/access-review",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "pa.resource.create",
+      "audience": "platform",
+      "method": "POST",
+      "path": "/api/v1/platform-admin/{platformId}/resources",
+      "body": {
+        "resource_type": "<type>",
+        "code": "<code>",
+        "name": "<name>"
+      },
+      "expect": [
+        201
+      ]
+    },
+    {
+      "id": "pa.resource.disable",
+      "audience": "platform",
+      "method": "POST",
+      "path": "/api/v1/platform-admin/{platformId}/resources/{resourceId}/disable",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "pa.resource.enable",
+      "audience": "platform",
+      "method": "POST",
+      "path": "/api/v1/platform-admin/{platformId}/resources/{resourceId}/enable",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "pa.resource.list",
+      "audience": "platform",
+      "method": "GET",
+      "path": "/api/v1/platform-admin/{platformId}/resources",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "pa.role.create",
+      "audience": "platform",
+      "method": "POST",
+      "path": "/api/v1/platform-admin/{platformId}/roles",
+      "body": {
+        "code": "<code>",
+        "name": "<name>"
+      },
+      "expect": [
+        201
+      ]
+    },
+    {
+      "id": "pa.role.disable",
+      "audience": "platform",
+      "method": "POST",
+      "path": "/api/v1/platform-admin/{platformId}/roles/{roleId}/disable",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "pa.role.enable",
+      "audience": "platform",
+      "method": "POST",
+      "path": "/api/v1/platform-admin/{platformId}/roles/{roleId}/enable",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "pa.role.list",
+      "audience": "platform",
+      "method": "GET",
+      "path": "/api/v1/platform-admin/{platformId}/roles",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "pa.role.permissions.list",
+      "audience": "platform",
+      "method": "GET",
+      "path": "/api/v1/platform-admin/{platformId}/roles/{roleId}/permissions",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "pa.role.permissions.set",
+      "audience": "platform",
+      "method": "PUT",
+      "path": "/api/v1/platform-admin/{platformId}/roles/{roleId}/permissions",
+      "body": {
+        "permission_ids": [
+          "<pid2>"
+        ]
+      },
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "pa.summary",
+      "audience": "platform",
+      "method": "GET",
+      "path": "/api/v1/platform-admin/{platformId}/summary",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "pa.user-bindings.grant",
+      "audience": "platform",
+      "method": "POST",
+      "path": "/api/v1/platform-admin/{platformId}/user-bindings",
+      "body": {
+        "user_ids": [
+          "<uid>"
+        ],
+        "role_id": "<rid>",
+        "scope_type": "GLOBAL"
+      },
+      "expect": [
+        200,
+        201
+      ]
+    },
+    {
+      "id": "pa.user-bindings.list",
+      "audience": "platform",
+      "method": "GET",
+      "path": "/api/v1/platform-admin/{platformId}/user-bindings",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "pa.user-bindings.revoke",
+      "audience": "platform",
+      "method": "DELETE",
+      "path": "/api/v1/platform-admin/{platformId}/user-bindings",
+      "body": {
+        "user_ids": [
+          "<uid>"
+        ],
+        "role_id": "<rid>",
+        "scope_type": "GLOBAL"
+      },
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "pa.member.sessions",
+      "audience": "platform",
+      "method": "GET",
+      "path": "/api/v1/platform-admin/{platformId}/members/{userId}/sessions",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "pa.user.search",
+      "audience": "platform",
+      "method": "GET",
+      "path": "/api/v1/platform-admin/{platformId}/users",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "pa.webhook.create",
+      "audience": "platform",
+      "method": "POST",
+      "path": "/api/v1/platform-admin/{platformId}/webhooks",
+      "expect": [
+        201
+      ],
+      "body": {
+        "url": "https://example.com/hook",
+        "events": [
+          "GROUP_MEMBER_ADDED"
+        ]
+      }
+    },
+    {
+      "id": "pa.webhook.delete",
+      "audience": "platform",
+      "method": "DELETE",
+      "path": "/api/v1/platform-admin/{platformId}/webhooks/{webhookId}",
+      "expect": [
+        204
+      ]
+    },
+    {
+      "id": "pa.webhook.deliveries",
+      "audience": "platform",
+      "method": "GET",
+      "path": "/api/v1/platform-admin/{platformId}/webhooks/{webhookId}/deliveries",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "pa.webhook.delivery.retry",
+      "audience": "platform",
+      "method": "POST",
+      "path": "/api/v1/platform-admin/{platformId}/webhooks/{webhookId}/deliveries/{deliveryId}/retry",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "pa.webhook.get",
+      "audience": "platform",
+      "method": "GET",
+      "path": "/api/v1/platform-admin/{platformId}/webhooks/{webhookId}",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "pa.webhook.list",
+      "audience": "platform",
+      "method": "GET",
+      "path": "/api/v1/platform-admin/{platformId}/webhooks",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "pa.webhook.rotate",
+      "audience": "platform",
+      "method": "POST",
+      "path": "/api/v1/platform-admin/{platformId}/webhooks/{webhookId}/rotate-secret",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "pa.webhook.test",
+      "audience": "platform",
+      "method": "POST",
+      "path": "/api/v1/platform-admin/{platformId}/webhooks/{webhookId}/test",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "pa.webhook.update",
+      "audience": "platform",
+      "method": "PATCH",
+      "path": "/api/v1/platform-admin/{platformId}/webhooks/{webhookId}",
+      "expect": [
+        200
+      ],
+      "body": {
+        "enabled": false
+      }
+    },
+    {
+      "id": "permission.create",
+      "audience": "global",
+      "method": "POST",
+      "path": "/api/v1/platforms/{id}/permissions",
+      "body": {
+        "code": "<code>",
+        "name": "<name>",
+        "resource_type": "<type>",
+        "action": "<action>"
+      },
+      "expect": [
+        201
+      ]
+    },
+    {
+      "id": "permission.disable",
+      "audience": "global",
+      "method": "POST",
+      "path": "/api/v1/permissions/{id}/disable",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "permission.enable",
+      "audience": "global",
+      "method": "POST",
+      "path": "/api/v1/permissions/{id}/enable",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "permission.list",
+      "audience": "global",
+      "method": "GET",
+      "path": "/api/v1/platforms/{id}/permissions",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "platform.create",
+      "audience": "global",
+      "method": "POST",
+      "path": "/api/v1/platforms",
+      "body": {
+        "code": "<code>",
+        "name": "<name>",
+        "owner_user_ids": [
+          "<user-id>"
+        ]
+      },
+      "expect": [
+        201
+      ],
+      "verify": "platform.get"
+    },
+    {
+      "id": "platform.disable",
+      "audience": "global",
+      "method": "POST",
+      "path": "/api/v1/platforms/{id}/disable",
+      "expect": [
+        200
+      ],
+      "verify": "authz.check"
+    },
+    {
+      "id": "platform.enable",
+      "audience": "global",
+      "method": "POST",
+      "path": "/api/v1/platforms/{id}/enable",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "platform.get",
+      "audience": "global",
+      "method": "GET",
+      "path": "/api/v1/platforms/{id}",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "platform.list",
+      "audience": "global",
+      "method": "GET",
+      "path": "/api/v1/platforms",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "platform.owner.add",
+      "audience": "global",
+      "method": "POST",
+      "path": "/api/v1/platforms/{id}/owners",
+      "body": {
+        "user_id": "<user-id>"
+      },
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "platform.owner.list",
+      "audience": "global",
+      "method": "GET",
+      "path": "/api/v1/platforms/{id}/owners",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "platform.owner.remove",
+      "audience": "global",
+      "method": "DELETE",
+      "path": "/api/v1/platforms/{id}/owners/{userId}",
+      "expect": [
+        204
+      ],
+      "note": "last owner is refused with 409"
+    },
+    {
+      "id": "report.access-review",
+      "audience": "global",
+      "method": "GET",
+      "path": "/api/v1/reports/access-review",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "resource.create",
+      "audience": "global",
+      "method": "POST",
+      "path": "/api/v1/platforms/{id}/resources",
+      "body": {
+        "resource_type": "<type>",
+        "code": "<code>",
+        "name": "<name>"
+      },
+      "expect": [
+        201
+      ]
+    },
+    {
+      "id": "resource.disable",
+      "audience": "global",
+      "method": "POST",
+      "path": "/api/v1/resources/{id}/disable",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "resource.enable",
+      "audience": "global",
+      "method": "POST",
+      "path": "/api/v1/resources/{id}/enable",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "resource.list",
+      "audience": "global",
+      "method": "GET",
+      "path": "/api/v1/platforms/{id}/resources",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "role.create",
+      "audience": "global",
+      "method": "POST",
+      "path": "/api/v1/platforms/{id}/roles",
+      "body": {
+        "code": "<code>",
+        "name": "<name>"
+      },
+      "expect": [
+        201
+      ]
+    },
+    {
+      "id": "role.disable",
+      "audience": "global",
+      "method": "POST",
+      "path": "/api/v1/roles/{id}/disable",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "role.enable",
+      "audience": "global",
+      "method": "POST",
+      "path": "/api/v1/roles/{id}/enable",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "role.list",
+      "audience": "global",
+      "method": "GET",
+      "path": "/api/v1/platforms/{id}/roles",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "role.permissions.get",
+      "audience": "global",
+      "method": "GET",
+      "path": "/api/v1/roles/{id}/permissions",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "role.permissions.set",
+      "audience": "global",
+      "method": "PUT",
+      "path": "/api/v1/roles/{id}/permissions",
+      "body": {
+        "permission_ids": [
+          "<permission-id>"
+        ]
+      },
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "svc.identity.resolve",
+      "audience": "service",
+      "method": "POST",
+      "path": "/api/v1/identity/resolve",
+      "body": {
+        "issuer": "<issuer>",
+        "subject": "<subject>"
+      },
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "user.approve",
+      "audience": "global",
+      "method": "POST",
+      "path": "/api/v1/users/{id}/approve",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "user.create",
+      "audience": "global",
+      "method": "POST",
+      "path": "/api/v1/users",
+      "body": {
+        "username": "<username>",
+        "display_name": "<name>",
+        "email": "<email>"
+      },
+      "expect": [
+        201
+      ]
+    },
+    {
+      "id": "user.disable",
+      "audience": "global",
+      "method": "POST",
+      "path": "/api/v1/users/{id}/disable",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "user.enable",
+      "audience": "global",
+      "method": "POST",
+      "path": "/api/v1/users/{id}/enable",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "user.identity.bind",
+      "audience": "global",
+      "method": "POST",
+      "path": "/api/v1/users/{id}/identities",
+      "body": {
+        "issuer": "<issuer>",
+        "subject": "<subject>"
+      },
+      "expect": [
+        201
+      ]
+    },
+    {
+      "id": "user.import",
+      "audience": "global",
+      "method": "POST",
+      "path": "/api/v1/users/import",
+      "body": {
+        "users": [
+          {
+            "username": "<username>",
+            "display_name": "<name>"
+          }
+        ]
+      },
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "user.logout",
+      "audience": "global",
+      "method": "POST",
+      "path": "/api/v1/users/{id}/logout",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "user.profile.sync",
+      "audience": "global",
+      "method": "POST",
+      "path": "/api/v1/users/{id}/profile/sync",
+      "body": {
+        "dry_run": false,
+        "include_github": false
+      },
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "user.search",
+      "audience": "global",
+      "method": "GET",
+      "path": "/api/v1/users",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "user.session.logout",
+      "audience": "global",
+      "method": "DELETE",
+      "path": "/api/v1/users/{id}/sessions/{sessionId}",
+      "expect": [
+        204
+      ]
+    },
+    {
+      "id": "user.sessions.list",
+      "audience": "global",
+      "method": "GET",
+      "path": "/api/v1/users/{id}/sessions",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "webhook.create",
+      "audience": "global",
+      "method": "POST",
+      "path": "/api/v1/webhooks",
+      "expect": [
+        201
+      ],
+      "body": {
+        "platform_id": "<platform-id>",
+        "url": "https://example.com/hook",
+        "events": [
+          "GROUP_MEMBER_ADDED"
+        ]
+      }
+    },
+    {
+      "id": "webhook.delete",
+      "audience": "global",
+      "method": "DELETE",
+      "path": "/api/v1/webhooks/{id}",
+      "expect": [
+        204
+      ]
+    },
+    {
+      "id": "webhook.deliveries",
+      "audience": "global",
+      "method": "GET",
+      "path": "/api/v1/webhooks/{id}/deliveries",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "webhook.delivery.retry",
+      "audience": "global",
+      "method": "POST",
+      "path": "/api/v1/webhooks/{id}/deliveries/{deliveryId}/retry",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "webhook.events",
+      "audience": "global",
+      "method": "GET",
+      "path": "/api/v1/webhook-events",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "webhook.get",
+      "audience": "global",
+      "method": "GET",
+      "path": "/api/v1/webhooks/{id}",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "webhook.list",
+      "audience": "global",
+      "method": "GET",
+      "path": "/api/v1/webhooks",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "webhook.rotate",
+      "audience": "global",
+      "method": "POST",
+      "path": "/api/v1/webhooks/{id}/rotate-secret",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "webhook.test",
+      "audience": "global",
+      "method": "POST",
+      "path": "/api/v1/webhooks/{id}/test",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "webhook.update",
+      "audience": "global",
+      "method": "PATCH",
+      "path": "/api/v1/webhooks/{id}",
+      "expect": [
+        200
+      ],
+      "body": {
+        "enabled": true,
+        "events": [
+          "GROUP_MEMBER_ADDED"
+        ]
+      }
+    },
+    {
+      "id": "group.sources.list",
+      "audience": "platform",
+      "method": "GET",
+      "path": "/api/v1/platform-admin/{platformId}/group-sources",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "group.source.members.list",
+      "audience": "platform",
+      "method": "GET",
+      "path": "/api/v1/platform-admin/{platformId}/group-sources/{sourceGroupId}/members",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "group.members.filter.preview",
+      "audience": "platform",
+      "method": "POST",
+      "path": "/api/v1/platform-admin/{platformId}/groups/member-filter/preview",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "group.members.filter.add",
+      "audience": "platform",
+      "method": "POST",
+      "path": "/api/v1/platform-admin/{platformId}/groups/{groupId}/members/filter",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "group.inclusions.list",
+      "audience": "platform",
+      "method": "GET",
+      "path": "/api/v1/platform-admin/{platformId}/groups/{groupId}/inclusions",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "group.inclusion.add",
+      "audience": "platform",
+      "method": "POST",
+      "path": "/api/v1/platform-admin/{platformId}/groups/{groupId}/inclusions",
+      "expect": [
+        201,
+        200
+      ]
+    },
+    {
+      "id": "group.inclusion.action",
+      "audience": "platform",
+      "method": "POST",
+      "path": "/api/v1/platform-admin/{platformId}/groups/{groupId}/inclusions/{inclusionId}/{action}",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "group.inclusion.remove",
+      "audience": "platform",
+      "method": "DELETE",
+      "path": "/api/v1/platform-admin/{platformId}/groups/{groupId}/inclusions/{inclusionId}",
+      "expect": [
+        204
+      ]
+    },
+    {
+      "id": "group.memberfilter.impact",
+      "audience": "platform",
+      "method": "POST",
+      "path": "/api/v1/platform-admin/{platformId}/groups/{groupId}/member-filter/impact",
+      "body": {
+        "combinator": "and",
+        "rules": []
+      },
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "filter.template.list",
+      "audience": "platform",
+      "method": "GET",
+      "path": "/api/v1/platform-admin/{platformId}/filter-templates",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "filter.template.add",
+      "audience": "platform",
+      "method": "POST",
+      "path": "/api/v1/platform-admin/{platformId}/filter-templates",
+      "body": {
+        "name": "<name>",
+        "member_filter": {
+          "combinator": "and",
+          "rules": []
+        }
+      },
+      "expect": [
+        201
+      ]
+    },
+    {
+      "id": "filter.template.rename",
+      "audience": "platform",
+      "method": "PATCH",
+      "path": "/api/v1/platform-admin/{platformId}/filter-templates/{id}",
+      "body": {
+        "name": "<name>"
+      },
+      "expect": [
+        204
+      ]
+    },
+    {
+      "id": "filter.template.remove",
+      "audience": "platform",
+      "method": "DELETE",
+      "path": "/api/v1/platform-admin/{platformId}/filter-templates/{id}",
+      "expect": [
+        204
+      ]
+    },
+    {
+      "id": "group.memberfilter.diff",
+      "audience": "platform",
+      "method": "POST",
+      "path": "/api/v1/platform-admin/{platformId}/groups/{groupId}/member-filter/diff",
+      "body": {
+        "combinator": "and",
+        "rules": []
+      },
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "platform.audit",
+      "audience": "platform",
+      "method": "GET",
+      "path": "/api/v1/platform-admin/{platformId}/audit",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "github.repo.list",
+      "audience": "global",
+      "method": "GET",
+      "path": "/api/v1/github/repos",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "github.repo.add",
+      "audience": "global",
+      "method": "POST",
+      "path": "/api/v1/github/repos",
+      "body": {
+        "repo": "<owner/name>",
+        "kind": "allow"
+      },
+      "expect": [
+        201
+      ]
+    },
+    {
+      "id": "github.repo.block",
+      "audience": "global",
+      "method": "POST",
+      "path": "/api/v1/github/repos",
+      "body": {
+        "repo": "<owner/name>",
+        "kind": "block"
+      },
+      "expect": [
+        201
+      ]
+    },
+    {
+      "id": "github.repo.remove",
+      "audience": "global",
+      "method": "DELETE",
+      "path": "/api/v1/github/repos/{owner}/{name}",
+      "expect": [
+        204
+      ]
+    },
+    {
+      "id": "pa.notify-provider.create",
+      "audience": "platform",
+      "method": "POST",
+      "path": "/api/v1/platform-admin/{platformId}/notify-providers",
+      "expect": [
+        201
+      ],
+      "body": {
+        "name": "<name>",
+        "type": "smtp",
+        "config": {
+          "host": "smtp.example.com",
+          "port": 587,
+          "from": "IAM <no-reply@example.com>",
+          "tls": "starttls"
+        }
+      }
+    },
+    {
+      "id": "pa.notify-provider.delete",
+      "audience": "platform",
+      "method": "DELETE",
+      "path": "/api/v1/platform-admin/{platformId}/notify-providers/{id}",
+      "expect": [
+        204
+      ]
+    },
+    {
+      "id": "pa.notify-provider.get",
+      "audience": "platform",
+      "method": "GET",
+      "path": "/api/v1/platform-admin/{platformId}/notify-providers/{id}",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "pa.notify-provider.list",
+      "audience": "platform",
+      "method": "GET",
+      "path": "/api/v1/platform-admin/{platformId}/notify-providers",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "pa.notify-provider.test",
+      "audience": "platform",
+      "method": "POST",
+      "path": "/api/v1/platform-admin/{platformId}/notify-providers/{id}/test",
+      "expect": [
+        200
+      ],
+      "body": {
+        "to": "ops@example.com"
+      }
+    },
+    {
+      "id": "pa.notify-provider.update",
+      "audience": "platform",
+      "method": "PATCH",
+      "path": "/api/v1/platform-admin/{platformId}/notify-providers/{id}",
+      "expect": [
+        200
+      ],
+      "body": {
+        "enabled": true
+      }
+    },
+    {
+      "id": "pa.role.update",
+      "audience": "platform",
+      "method": "PATCH",
+      "path": "/api/v1/platform-admin/{platformId}/roles/{roleId}",
+      "body": {
+        "name": "<name>",
+        "description": "<text>"
+      },
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "pa.role.delete",
+      "audience": "platform",
+      "method": "DELETE",
+      "path": "/api/v1/platform-admin/{platformId}/roles/{roleId}",
+      "expect": [
+        204
+      ]
+    },
+    {
+      "id": "pa.permission.update",
+      "audience": "platform",
+      "method": "PATCH",
+      "path": "/api/v1/platform-admin/{platformId}/permissions/{permissionId}",
+      "body": {
+        "name": "<name>"
+      },
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "pa.permission.delete",
+      "audience": "platform",
+      "method": "DELETE",
+      "path": "/api/v1/platform-admin/{platformId}/permissions/{permissionId}",
+      "expect": [
+        204
+      ]
+    },
+    {
+      "id": "meta",
+      "audience": "service",
+      "method": "GET",
+      "path": "/api/v1/meta",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "user.get",
+      "audience": "global",
+      "method": "GET",
+      "path": "/api/v1/users/{id}",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "user.update",
+      "audience": "global",
+      "method": "PATCH",
+      "path": "/api/v1/users/{id}",
+      "body": {},
+      "expect": [
+        200,
+        201,
+        204
+      ]
+    },
+    {
+      "id": "user.groups",
+      "audience": "global",
+      "method": "GET",
+      "path": "/api/v1/users/{id}/groups",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "svc.user.effective-roles",
+      "audience": "service",
+      "method": "GET",
+      "path": "/api/v1/users/{id}/effective-roles",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "svc.user.effective-permissions",
+      "audience": "service",
+      "method": "GET",
+      "path": "/api/v1/users/{id}/effective-permissions",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "me.api-tokens.list",
+      "audience": "self",
+      "method": "GET",
+      "path": "/api/v1/me/api-tokens",
+      "expect": [
+        200
+      ],
+      "note": "Self-service; a personal token scope of the matching group is required."
+    },
+    {
+      "id": "me.api-tokens.create",
+      "audience": "self",
+      "method": "POST",
+      "path": "/api/v1/me/api-tokens",
+      "body": {},
+      "expect": [
+        200,
+        201,
+        204
+      ],
+      "note": "Self-service; a personal token scope of the matching group is required."
+    },
+    {
+      "id": "me.api-tokens.rename",
+      "audience": "self",
+      "method": "PATCH",
+      "path": "/api/v1/me/api-tokens/{id}",
+      "body": {},
+      "expect": [
+        200,
+        201,
+        204
+      ],
+      "note": "Self-service; a personal token scope of the matching group is required."
+    },
+    {
+      "id": "me.api-tokens.delete",
+      "audience": "self",
+      "method": "DELETE",
+      "path": "/api/v1/me/api-tokens/{id}",
+      "expect": [
+        200,
+        204
+      ],
+      "note": "Self-service; a personal token scope of the matching group is required."
+    },
+    {
+      "id": "me.api-tokens.regenerate",
+      "audience": "self",
+      "method": "POST",
+      "path": "/api/v1/me/api-tokens/{id}/regenerate",
+      "body": {},
+      "expect": [
+        200,
+        201,
+        204
+      ],
+      "note": "Self-service; a personal token scope of the matching group is required."
+    },
+    {
+      "id": "attributes.list",
+      "audience": "self",
+      "method": "GET",
+      "path": "/api/v1/attributes",
+      "expect": [
+        200
+      ],
+      "note": "Self-service; a personal token scope of the matching group is required."
+    },
+    {
+      "id": "me.platform-requests.list",
+      "audience": "self",
+      "method": "GET",
+      "path": "/api/v1/me/platform-requests",
+      "expect": [
+        200
+      ],
+      "note": "Self-service; a personal token scope of the matching group is required."
+    },
+    {
+      "id": "me.platform-requests.create",
+      "audience": "self",
+      "method": "POST",
+      "path": "/api/v1/me/platform-requests",
+      "body": {},
+      "expect": [
+        200,
+        201,
+        204
+      ],
+      "note": "Self-service; a personal token scope of the matching group is required."
+    },
+    {
+      "id": "platform-request.list",
+      "audience": "global",
+      "method": "GET",
+      "path": "/api/v1/platform-requests",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "platform-request.approve",
+      "audience": "global",
+      "method": "POST",
+      "path": "/api/v1/platform-requests/{id}/approve",
+      "body": {},
+      "expect": [
+        200,
+        201,
+        204
+      ]
+    },
+    {
+      "id": "platform-request.reject",
+      "audience": "global",
+      "method": "POST",
+      "path": "/api/v1/platform-requests/{id}/reject",
+      "body": {},
+      "expect": [
+        200,
+        201,
+        204
+      ]
+    },
+    {
+      "id": "group.list.get",
+      "audience": "global",
+      "method": "GET",
+      "path": "/api/v1/groups",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "group.get",
+      "audience": "global",
+      "method": "GET",
+      "path": "/api/v1/groups/{id}",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "group.update",
+      "audience": "global",
+      "method": "PATCH",
+      "path": "/api/v1/groups/{id}",
+      "body": {},
+      "expect": [
+        200,
+        201,
+        204
+      ]
+    },
+    {
+      "id": "group.delete",
+      "audience": "global",
+      "method": "DELETE",
+      "path": "/api/v1/groups/{id}",
+      "expect": [
+        200,
+        204
+      ]
+    },
+    {
+      "id": "group.members.list.get",
+      "audience": "global",
+      "method": "GET",
+      "path": "/api/v1/groups/{id}/members",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "binding.user.list",
+      "audience": "global",
+      "method": "GET",
+      "path": "/api/v1/user-role-bindings",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "outbox.retry",
+      "audience": "global",
+      "method": "POST",
+      "path": "/api/v1/outbox-events/{id}/retry",
+      "body": {},
+      "expect": [
+        200,
+        201,
+        204
+      ]
+    },
+    {
+      "id": "outbox.list",
+      "audience": "global",
+      "method": "GET",
+      "path": "/api/v1/outbox-events",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "me.profile",
+      "audience": "self",
+      "method": "GET",
+      "path": "/api/v1/me/profile",
+      "expect": [
+        200
+      ],
+      "note": "Self-service; a personal token scope of the matching group is required."
+    },
+    {
+      "id": "me.profile.update",
+      "audience": "self",
+      "method": "PATCH",
+      "path": "/api/v1/me/profile",
+      "body": {},
+      "expect": [
+        200,
+        201,
+        204
+      ],
+      "note": "Self-service; a personal token scope of the matching group is required."
+    },
+    {
+      "id": "me.profile.completion",
+      "audience": "self",
+      "method": "GET",
+      "path": "/api/v1/me/profile/completion",
+      "expect": [
+        200
+      ],
+      "note": "Self-service; a personal token scope of the matching group is required."
+    },
+    {
+      "id": "me.profile.completion.set",
+      "audience": "self",
+      "method": "PUT",
+      "path": "/api/v1/me/profile/completion",
+      "body": {},
+      "expect": [
+        200,
+        201,
+        204
+      ],
+      "note": "Self-service; a personal token scope of the matching group is required."
+    },
+    {
+      "id": "invitation.list",
+      "audience": "global",
+      "method": "GET",
+      "path": "/api/v1/invitations",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "me.memberships",
+      "audience": "self",
+      "method": "GET",
+      "path": "/api/v1/me/memberships",
+      "expect": [
+        200
+      ],
+      "note": "Self-service; a personal token scope of the matching group is required."
+    },
+    {
+      "id": "me.groups",
+      "audience": "self",
+      "method": "GET",
+      "path": "/api/v1/me/groups",
+      "expect": [
+        200
+      ],
+      "note": "Self-service; a personal token scope of the matching group is required."
+    },
+    {
+      "id": "me.roles",
+      "audience": "self",
+      "method": "GET",
+      "path": "/api/v1/me/roles",
+      "expect": [
+        200
+      ],
+      "note": "Self-service; a personal token scope of the matching group is required."
+    },
+    {
+      "id": "me.permissions",
+      "audience": "self",
+      "method": "GET",
+      "path": "/api/v1/me/permissions",
+      "expect": [
+        200
+      ],
+      "note": "Self-service; a personal token scope of the matching group is required."
+    },
+    {
+      "id": "me.authorization-sources",
+      "audience": "self",
+      "method": "GET",
+      "path": "/api/v1/me/authorization-sources",
+      "expect": [
+        200
+      ],
+      "note": "Self-service; a personal token scope of the matching group is required."
+    },
+    {
+      "id": "group.enable",
+      "audience": "global",
+      "method": "POST",
+      "path": "/api/v1/groups/{id}/enable",
+      "body": {},
+      "expect": [
+        200,
+        201,
+        204
+      ]
+    },
+    {
+      "id": "user.identities",
+      "audience": "global",
+      "method": "GET",
+      "path": "/api/v1/users/{id}/identities",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "user.export",
+      "audience": "global",
+      "method": "GET",
+      "path": "/api/v1/users/export",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "group.import",
+      "audience": "global",
+      "method": "POST",
+      "path": "/api/v1/groups/import",
+      "body": {},
+      "expect": [
+        200,
+        201,
+        204
+      ]
+    },
+    {
+      "id": "group.export",
+      "audience": "global",
+      "method": "GET",
+      "path": "/api/v1/groups/export",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "platform.update",
+      "audience": "global",
+      "method": "PATCH",
+      "path": "/api/v1/platforms/{id}",
+      "body": {},
+      "expect": [
+        200,
+        201,
+        204
+      ]
+    },
+    {
+      "id": "role.get",
+      "audience": "global",
+      "method": "GET",
+      "path": "/api/v1/roles/{id}",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "user.memberships",
+      "audience": "global",
+      "method": "GET",
+      "path": "/api/v1/users/{id}/memberships",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "user.linked-identities",
+      "audience": "global",
+      "method": "GET",
+      "path": "/api/v1/users/{id}/linked-identities",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "me.linked-identities",
+      "audience": "self",
+      "method": "GET",
+      "path": "/api/v1/me/linked-identities",
+      "expect": [
+        200
+      ],
+      "note": "Self-service; a personal token scope of the matching group is required."
+    },
+    {
+      "id": "me.linked-identities.unlink",
+      "audience": "self",
+      "method": "POST",
+      "path": "/api/v1/me/linked-identities/{provider}/unlink",
+      "body": {},
+      "expect": [
+        200,
+        201,
+        204
+      ],
+      "note": "Self-service; a personal token scope of the matching group is required."
+    },
+    {
+      "id": "me.applications",
+      "audience": "self",
+      "method": "GET",
+      "path": "/api/v1/me/applications",
+      "expect": [
+        200
+      ],
+      "note": "Self-service; a personal token scope of the matching group is required."
+    },
+    {
+      "id": "me.application.signout",
+      "audience": "self",
+      "method": "DELETE",
+      "path": "/api/v1/me/applications/{clientId}",
+      "expect": [
+        200,
+        204
+      ],
+      "note": "Self-service; a personal token scope of the matching group is required."
+    },
+    {
+      "id": "me.activity",
+      "audience": "self",
+      "method": "GET",
+      "path": "/api/v1/me/activity",
+      "expect": [
+        200
+      ],
+      "note": "Self-service; a personal token scope of the matching group is required."
+    },
+    {
+      "id": "group-source.list",
+      "audience": "global",
+      "method": "GET",
+      "path": "/api/v1/group-sources",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "group-source.members",
+      "audience": "global",
+      "method": "GET",
+      "path": "/api/v1/group-sources/{sourceGroupId}/members",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "group.member-filter.preview",
+      "audience": "global",
+      "method": "POST",
+      "path": "/api/v1/groups/member-filter/preview",
+      "body": {},
+      "expect": [
+        200,
+        201,
+        204
+      ]
+    },
+    {
+      "id": "group.member-filter.add",
+      "audience": "global",
+      "method": "POST",
+      "path": "/api/v1/groups/{id}/members/filter",
+      "body": {},
+      "expect": [
+        200,
+        201,
+        204
+      ]
+    },
+    {
+      "id": "group.inclusions.list.get",
+      "audience": "global",
+      "method": "GET",
+      "path": "/api/v1/groups/{id}/inclusions",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "group.inclusions.add",
+      "audience": "global",
+      "method": "POST",
+      "path": "/api/v1/groups/{id}/inclusions",
+      "body": {},
+      "expect": [
+        200,
+        201,
+        204
+      ]
+    },
+    {
+      "id": "group.inclusions.action",
+      "audience": "global",
+      "method": "POST",
+      "path": "/api/v1/groups/{id}/inclusions/{inclusionId}/{action}",
+      "body": {},
+      "expect": [
+        200,
+        201,
+        204
+      ]
+    },
+    {
+      "id": "group.inclusions.remove",
+      "audience": "global",
+      "method": "DELETE",
+      "path": "/api/v1/groups/{id}/inclusions/{inclusionId}",
+      "expect": [
+        200,
+        204
+      ]
+    },
+    {
+      "id": "github.connect",
+      "audience": "self",
+      "method": "POST",
+      "path": "/api/v1/github/connect",
+      "body": {},
+      "expect": [
+        200,
+        201,
+        204
+      ],
+      "note": "Self-service; a personal token scope of the matching group is required."
+    },
+    {
+      "id": "github.connection",
+      "audience": "self",
+      "method": "GET",
+      "path": "/api/v1/github/connection",
+      "expect": [
+        200
+      ],
+      "note": "Self-service; a personal token scope of the matching group is required."
+    },
+    {
+      "id": "github.disconnect",
+      "audience": "self",
+      "method": "POST",
+      "path": "/api/v1/github/disconnect",
+      "body": {},
+      "expect": [
+        200,
+        201,
+        204
+      ],
+      "note": "Self-service; a personal token scope of the matching group is required."
+    },
+    {
+      "id": "github.starred",
+      "audience": "self",
+      "method": "GET",
+      "path": "/api/v1/github/starred",
+      "expect": [
+        200
+      ],
+      "note": "Self-service; a personal token scope of the matching group is required."
+    },
+    {
+      "id": "github.star",
+      "audience": "self",
+      "method": "PUT",
+      "path": "/api/v1/github/starred/{owner}/{repo}",
+      "body": {},
+      "expect": [
+        200,
+        201,
+        204
+      ],
+      "note": "Self-service; a personal token scope of the matching group is required."
+    },
+    {
+      "id": "github.unstar",
+      "audience": "self",
+      "method": "DELETE",
+      "path": "/api/v1/github/starred/{owner}/{repo}",
+      "expect": [
+        200,
+        204
+      ],
+      "note": "Self-service; a personal token scope of the matching group is required."
+    },
+    {
+      "id": "group.member-filter.impact",
+      "audience": "global",
+      "method": "POST",
+      "path": "/api/v1/groups/{id}/member-filter/impact",
+      "body": {},
+      "expect": [
+        200,
+        201,
+        204
+      ]
+    },
+    {
+      "id": "group-filter-template.list",
+      "audience": "self",
+      "method": "GET",
+      "path": "/api/v1/group-filter-templates",
+      "expect": [
+        200
+      ],
+      "note": "Self-service; a personal token scope of the matching group is required."
+    },
+    {
+      "id": "group-filter-template.create",
+      "audience": "global",
+      "method": "POST",
+      "path": "/api/v1/group-filter-templates",
+      "body": {},
+      "expect": [
+        200,
+        201,
+        204
+      ]
+    },
+    {
+      "id": "group-filter-template.rename",
+      "audience": "global",
+      "method": "PATCH",
+      "path": "/api/v1/group-filter-templates/{id}",
+      "body": {},
+      "expect": [
+        200,
+        201,
+        204
+      ]
+    },
+    {
+      "id": "group-filter-template.remove",
+      "audience": "global",
+      "method": "DELETE",
+      "path": "/api/v1/group-filter-templates/{id}",
+      "expect": [
+        200,
+        204
+      ]
+    },
+    {
+      "id": "group.member-filter.diff",
+      "audience": "global",
+      "method": "POST",
+      "path": "/api/v1/groups/{id}/member-filter/diff",
+      "body": {},
+      "expect": [
+        200,
+        201,
+        204
+      ]
+    },
+    {
+      "id": "pa.integration.get",
+      "audience": "platform",
+      "method": "GET",
+      "path": "/api/v1/platform-admin/{platformId}/integration",
+      "expect": [
+        200,
+        404
+      ]
+    },
+    {
+      "id": "pa.integration.set",
+      "audience": "platform",
+      "method": "PUT",
+      "path": "/api/v1/platform-admin/{platformId}/integration",
+      "body": {},
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "pa.integration.test",
+      "audience": "platform",
+      "method": "POST",
+      "path": "/api/v1/platform-admin/{platformId}/integration/test",
+      "expect": [
+        200,
+        502
+      ]
+    },
+    {
+      "id": "me.integrations",
+      "audience": "self",
+      "method": "GET",
+      "path": "/api/v1/me/integrations",
+      "expect": [
+        200
+      ]
+    },
+    {
+      "id": "integration.invoke",
+      "audience": "self",
+      "method": "POST",
+      "path": "/api/v1/integrations/{platformCode}/invoke",
+      "body": {},
+      "expect": [
+        200
+      ],
+      "note": "PAT only; body {action,id,query,data}"
+    }
+  ]
+}

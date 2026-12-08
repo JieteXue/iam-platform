@@ -1,0 +1,8 @@
+.git
+bin
+tmp
+work
+web/iam-console/node_modules
+web/iam-console/dist
+*.log
+.DS_Store

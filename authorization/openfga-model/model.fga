@@ -1,0 +1,34 @@
+model
+  schema 1.1
+
+# Generic role projection used by IAM Core.
+#
+# IAM owns users, groups, platforms, roles and permissions. OpenFGA only answers
+# relationship questions such as "does this subject have the assignee relation
+# on this role object?". Permission -> role resolution and scope validation stay
+# in IAM Core.
+#
+# Role object ids are derived from IAM data:
+#   global scope:  role:<platform>_<role>
+#   scoped:        role:<platform>_<scope_type>_<scope_id>_<role>
+# Group subjects are usersets: group:<uuid>#member
+
+type user
+
+type group
+  relations
+    define member: [user, group#member]
+
+type platform
+  relations
+    define roles: [role]
+
+type role
+  relations
+    define platform: [platform]
+    define assignee: [user, group#member]
+
+type organization
+  relations
+    define member: [user]
+    define parent: [organization]
